@@ -137,10 +137,12 @@ export const headersOf = (request: FastifyRequest): Headers => {
 
 /** Hands /api/auth/* to the auth library. */
 export function authRoutes(server: FastifyInstance, auth: Auth, url: string): void {
-  // the token endpoint takes a form post
-  server.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_, body, done) =>
-    done(null, body),
-  );
+  // the token endpoint takes a form post; the Nest server already reads forms, plain Fastify does not
+  if (!server.hasContentTypeParser('application/x-www-form-urlencoded')) {
+    server.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_, body, done) =>
+      done(null, body),
+    );
+  }
   server.route({
     method: ['GET', 'POST'],
     url: '/api/auth/*',
@@ -151,8 +153,16 @@ export function authRoutes(server: FastifyInstance, auth: Auth, url: string): vo
 }
 
 async function forward(auth: Auth, url: string, request: FastifyRequest, reply: FastifyReply) {
+  // hand the body on in the form it arrived, whichever parser read it
+  const form = request.headers['content-type']?.startsWith('application/x-www-form-urlencoded');
   const body =
-    typeof request.body === 'string' ? request.body : request.body ? JSON.stringify(request.body) : '';
+    typeof request.body === 'string'
+      ? request.body
+      : !request.body
+        ? ''
+        : form
+          ? new URLSearchParams(request.body as Record<string, string>).toString()
+          : JSON.stringify(request.body);
   const response = await auth.handler(
     new Request(new URL(request.url, url), {
       method: request.method,
