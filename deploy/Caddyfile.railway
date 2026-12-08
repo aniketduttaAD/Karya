@@ -28,6 +28,19 @@
 		respond @outside "Not allowed" 403
 
 		# longer prefix than /api/*, so it must come first
+		# outside AI apps
+		handle /mcp {
+			reverse_proxy {
+				dynamic a {$AI_HOST:localhost} 3001
+				header_up X-Forwarded-For {client_ip}
+				flush_interval -1
+			}
+		}
+		handle /.well-known/* {
+			reverse_proxy {
+				dynamic a {$UPSTREAM_HOST} {$UPSTREAM_PORT}
+			}
+		}
 		handle /api/chat* {
 			reverse_proxy {
 				dynamic a {$AI_HOST:localhost} 3001

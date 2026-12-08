@@ -142,7 +142,13 @@ describe.skipIf(!env.TEST_DB_PORT)('assistant', () => {
     const card = (await ask(b, model)).find((e) => e.type === 'approval')!;
     expect(await pendingApprovals(pool, a.ctx)).toHaveLength(0);
     await expect(decide(pool, a.actions, a.ctx, card.id, true)).rejects.toMatchObject({ status: 404 });
-    for (const table of ['ai_conversation', 'ai_message', 'ai_usage', 'ai_action_request']) {
+    for (const table of [
+      'ai_conversation',
+      'ai_message',
+      'ai_usage',
+      'ai_action_request',
+      'ai_document_embedding',
+    ]) {
       const seen = await unitOfWork(pool, a.ctx, (tx) => tx.query(`select 1 from ${table}`));
       expect(seen.rowCount, table).toBe(0);
     }

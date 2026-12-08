@@ -6,7 +6,7 @@ import type { Mail } from '../kernel/mail.js';
 import { createAuth } from './auth.js';
 
 /** What the api and admin processes share to sign people in. */
-export function signInServices(url = appUrl()) {
+export function signInServices(url = appUrl(), oauth = true) {
   const authPool = new Pool(db('erp_auth', 'DB_AUTH_PASSWORD'));
   const redis = new Redis(valkey());
   const urgent = new Queue('urgent', { connection: valkey() });
@@ -23,6 +23,7 @@ export function signInServices(url = appUrl()) {
     url,
     secret: secret('APP_KEY'),
     send,
+    oauth,
     breachCheck: process.env.BREACH_CHECK !== 'off',
   });
   return { auth, authPool, redis, url };

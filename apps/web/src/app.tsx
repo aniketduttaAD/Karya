@@ -2,9 +2,9 @@ import type { Me } from '@erp/contracts';
 import { api, ApiError, authClient, Button, Field, Form, Loaded, post, SignIn, text, unwrap } from '@erp/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { ActivityPage } from './activity.js';
-import { AiSettingsPage, AssistantPanel } from './assistant.js';
+import { AiSettingsPage, AssistantPanel, ConnectedApps, Consent } from './assistant.js';
 import { PeoplePage } from './people.js';
 import { RolesPage } from './roles.js';
 import { SecurityPage } from './security.js';
@@ -94,7 +94,7 @@ function Shell({ me }: { me: Me }) {
           {can('platform.activity.read') && item('/', 'Activity')}
           {can('identity.member.read') && item('/people', 'People')}
           {can('identity.role.read') && item('/roles', 'Roles')}
-          {can('ai.settings.manage') && item('/ai', 'AI')}
+          {item('/ai', 'AI')}
           {item('/security', 'Security')}
           <a href="/docs/" className="text-sm text-accent underline">
             API reference
@@ -145,6 +145,12 @@ function Shell({ me }: { me: Me }) {
   );
 }
 
+/** Signed in now, so hand the outside app's request back to the server. */
+function ResumeConnect() {
+  useEffect(() => location.replace(`/api/auth/oauth2/authorize${location.search}`), []);
+  return <p role="status">Connecting…</p>;
+}
+
 /** Decides what a visitor may see before any page renders. The URL stays as it was. */
 function Gate() {
   const client = useQueryClient();
@@ -161,7 +167,11 @@ function Gate() {
   return (
     <Loaded query={me}>
       {(data) =>
-        location.pathname === '/invite' ? (
+        location.pathname === '/connect' ? (
+          <ResumeConnect />
+        ) : location.pathname === '/consent' && data.businesses.length ? (
+          <Consent businesses={data.businesses} current={data.business?.id ?? ''} />
+        ) : location.pathname === '/invite' ? (
           <Join />
         ) : !data.businesses.length ? (
           <>
@@ -195,11 +205,18 @@ export const router = createRouter({
     page('/', () => <ActivityPage />),
     page('/people', () => <PeoplePage permissions={useMe().permissions} />),
     page('/roles', () => <RolesPage permissions={useMe().permissions} />),
-    page('/ai', () => <AiSettingsPage />),
+    page('/ai', () => (
+      <>
+        {useMe().permissions.includes('ai.settings.manage') && <AiSettingsPage />}
+        <ConnectedApps />
+      </>
+    )),
     page('/security', () => <SecurityPage twoFactor={useMe().user.twoFactor} />),
     page('/new-business', () => <NewBusiness />),
     // these two are drawn by the gate
     page('/invite', () => null),
+    page('/connect', () => null),
+    page('/consent', () => null),
     page('/reset', () => null),
   ]),
 });

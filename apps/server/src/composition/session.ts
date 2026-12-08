@@ -54,21 +54,28 @@ export async function resolveContext(deps: Deps, request: FastifyRequest, catalo
   const tenant =
     tenants.find((t) => t.tenant_id === active) ?? (tenants.length === 1 ? tenants[0] : undefined);
   if (!tenant) throw new Problem(403, 'access/no-business', 'Choose or create a business first');
-  const scope = { tenantId: tenant.tenant_id, userId: session.user.id };
+  return { session, tenant, ...(await accessFor(deps, session.user, tenant, catalogue)) };
+}
+
+/** What one person may do in one business, for a session or a connected app alike. */
+export async function accessFor(
+  deps: Deps,
+  user: { id: string; twoFactorEnabled?: boolean | null | undefined },
+  tenant: { tenant_id: string; membership_id: string },
+  catalogue: readonly string[],
+) {
+  const scope = { tenantId: tenant.tenant_id, userId: user.id };
   const access = await deps.cache.get(tenant.tenant_id, tenant.membership_id, () =>
     unitOfWork(deps.appPool, scope, (tx) => loadAccess(tx, tenant.membership_id)),
   );
   if (!access.active)
     throw new Problem(403, 'access/no-business', 'You no longer have access to this business');
-  const mfaMissing =
-    deps.requireMfa && !session.user.twoFactorEnabled && access.roles.some((r) => MFA_ROLES.has(r));
+  const mfaMissing = deps.requireMfa && !user.twoFactorEnabled && access.roles.some((r) => MFA_ROLES.has(r));
   const granted = resolve(access.grants, catalogue);
   // until two-step sign-in is on, an owner or admin can look but not change
   const permissions = mfaMissing ? new Set([...granted].filter((p) => p.endsWith('.read'))) : granted;
   const fields = new Map(access.fields);
   return {
-    session,
-    tenant,
     mfaMissing,
     context: {
       ...scope,

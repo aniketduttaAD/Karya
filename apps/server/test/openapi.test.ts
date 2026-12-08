@@ -29,7 +29,9 @@ describe('openapi', () => {
       Object.keys(ops).map((m) => `${m} ${path.replace(/\{(\w+)\}/g, ':$1')}`),
     );
     // sign-in routes belong to the auth library, and the spec does not describe itself
-    const ours = seen.filter((r) => !r.includes('/api/auth/') && r !== 'get /api/v1/openapi.json');
+    const ours = seen.filter(
+      (r) => !r.includes('/api/auth/') && !r.includes('/.well-known/') && r !== 'get /api/v1/openapi.json',
+    );
     expect(ours.sort()).toEqual(documented.sort());
   });
 
@@ -51,7 +53,9 @@ describe('admin openapi', () => {
     });
     adminRoutes(server, { url: 'http://x' } as AdminDeps);
     await server.ready();
-    const ours = seen.filter((r) => !r.includes('/api/auth/') && r !== 'get /api/v1/openapi.json');
+    const ours = seen.filter(
+      (r) => !r.includes('/api/auth/') && !r.includes('/.well-known/') && r !== 'get /api/v1/openapi.json',
+    );
     const documented = adminSpecRoutes.map(
       (r) => `${r.method.toLowerCase()} ${r.path.replace(/\{(\w+)\}/g, ':$1')}`,
     );

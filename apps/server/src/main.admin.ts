@@ -21,7 +21,7 @@ if (command === 'create-superadmin') {
   );
   await adminPool.end();
 } else {
-  const services = signInServices(process.env.ADMIN_URL ?? 'http://localhost:5174');
+  const services = signInServices(process.env.ADMIN_URL ?? 'http://localhost:5174', false);
   await serve({
     port: port(3002),
     ready: readiness(adminPool, valkey()),

@@ -17,7 +17,8 @@
     "@types/pg": "^8.23.1"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.115",
+    "@ai-sdk/google": "^4.0.133",
+    "@better-auth/cimd": "^1.7.30",
     "@better-auth/mcp": "^1.7.30",
     "@better-auth/passkey": "^1.7.29",
     "@erp/contracts": "workspace:*",

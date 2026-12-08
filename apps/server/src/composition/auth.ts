@@ -1,7 +1,10 @@
+import { cimd } from '@better-auth/cimd';
+import { fetchClientMetadataResource } from '@better-auth/cimd/node';
+import { mcp } from '@better-auth/mcp';
 import { passkey } from '@better-auth/passkey';
 import { betterAuth } from 'better-auth';
-import { haveIBeenPwned, twoFactor } from 'better-auth/plugins';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { haveIBeenPwned, jwt, twoFactor } from 'better-auth/plugins';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Redis } from 'ioredis';
 import type { Pool } from 'pg';
 import type { Mail } from '../kernel/mail.js';
@@ -14,7 +17,43 @@ export interface AuthOptions {
   send: (mail: Mail) => Promise<unknown>;
   breachCheck: boolean;
   rateLimit?: boolean;
+  /** Lets outside AI apps sign people in. Off for the admin service. */
+  oauth: boolean;
+  /** Tests replace the network read of a client's metadata document. */
+  fetchClientMetadata?: typeof fetchClientMetadataResource;
 }
+
+/** One token is for one business: the one active when the person approved. */
+async function businessFor(pool: Pool, userId: string, active: unknown): Promise<string> {
+  const { rows } = await pool.query<{ tenant_id: string }>('select tenant_id from app.my_tenants($1)', [
+    userId,
+  ]);
+  const found = rows.find((r) => r.tenant_id === active) ?? (rows.length === 1 ? rows[0] : undefined);
+  if (!found) throw new Error('Choose a business before connecting an app');
+  return found.tenant_id;
+}
+
+const oauthPlugins = (o: AuthOptions) =>
+  [
+    jwt(),
+    mcp({
+      loginPage: '/connect',
+      consentPage: '/consent',
+      resource: `${o.url}/mcp`,
+      scopes: ['openid', 'offline_access', 'erp:read', 'erp:write'],
+      accessTokenExpiresIn: 900,
+      postLogin: {
+        page: '/consent',
+        shouldRedirect: () => false,
+        consentReferenceId: ({ user, session }) => businessFor(o.pool, user.id, session.activeTenantId),
+      },
+      customAccessTokenClaims: ({ referenceId }) => ({ tenant: referenceId }),
+    }),
+    cimd({
+      fetchClientMetadataResource: o.fetchClientMetadata ?? fetchClientMetadataResource,
+      metadataProfile: 'mcp-2026-07-28',
+    }),
+  ] as const;
 
 export function createAuth(o: AuthOptions) {
   const link = (to: string, subject: string, url: string) =>
@@ -65,6 +104,8 @@ export function createAuth(o: AuthOptions) {
       },
     },
     plugins: [
+      // typed as always present, so the other plugins keep their types
+      ...(o.oauth ? oauthPlugins(o) : ([] as unknown as ReturnType<typeof oauthPlugins>)),
       twoFactor({
         issuer: 'ERP',
         schema: {
@@ -96,22 +137,32 @@ export const headersOf = (request: FastifyRequest): Headers => {
 
 /** Hands /api/auth/* to the auth library. */
 export function authRoutes(server: FastifyInstance, auth: Auth, url: string): void {
+  // the token endpoint takes a form post
+  server.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_, body, done) =>
+    done(null, body),
+  );
   server.route({
     method: ['GET', 'POST'],
     url: '/api/auth/*',
-    handler: async (request, reply) => {
-      const response = await auth.handler(
-        new Request(new URL(request.url, url), {
-          method: request.method,
-          headers: headersOf(request),
-          ...(request.body ? { body: JSON.stringify(request.body) } : {}),
-        }),
-      );
-      reply.status(response.status);
-      for (const [name, value] of response.headers) if (name !== 'set-cookie') reply.header(name, value);
-      const cookies = response.headers.getSetCookie();
-      if (cookies.length) reply.header('set-cookie', cookies);
-      return reply.send(response.body ? Buffer.from(await response.arrayBuffer()) : null);
-    },
+    handler: (request, reply) => forward(auth, url, request, reply),
   });
+  // discovery documents live at the root of the site
+  server.get('/.well-known/*', (request, reply) => forward(auth, url, request, reply));
+}
+
+async function forward(auth: Auth, url: string, request: FastifyRequest, reply: FastifyReply) {
+  const body =
+    typeof request.body === 'string' ? request.body : request.body ? JSON.stringify(request.body) : '';
+  const response = await auth.handler(
+    new Request(new URL(request.url, url), {
+      method: request.method,
+      headers: headersOf(request),
+      ...(body ? { body } : {}),
+    }),
+  );
+  reply.status(response.status);
+  for (const [name, value] of response.headers) if (name !== 'set-cookie') reply.header(name, value);
+  const cookies = response.headers.getSetCookie();
+  if (cookies.length) reply.header('set-cookie', cookies);
+  return reply.send(response.body ? Buffer.from(await response.arrayBuffer()) : null);
 }

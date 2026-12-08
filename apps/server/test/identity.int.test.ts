@@ -22,7 +22,7 @@ const base = {
   database: 'erp',
   password: env.TEST_DB_PASSWORD,
 };
-const url = 'http://app.test';
+const url = 'https://app.test';
 
 describe.skipIf(!env.TEST_DB_PORT)('sign-up, tenants and roles', () => {
   let owner: Client;
@@ -48,6 +48,7 @@ describe.skipIf(!env.TEST_DB_PORT)('sign-up, tenants and roles', () => {
       send,
       breachCheck: false,
       rateLimit: false,
+      oauth: true,
     });
     server = Fastify({ genReqId: () => randomUUID() });
     apiRoutes(server, {

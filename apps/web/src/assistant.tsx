@@ -191,3 +191,135 @@ export function AiSettingsPage() {
     </Loaded>
   );
 }
+
+interface Connected {
+  id: string;
+  name: string;
+  scopes: string[];
+  lastUsedAt: string | null;
+}
+
+const send = async <T,>(path: string, body?: object): Promise<T> => {
+  const response = await fetch(
+    path,
+    body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) },
+  );
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new ApiError(response.status, data.title ?? data.message ?? 'Something went wrong');
+  return data as T;
+};
+
+export function ConnectedApps() {
+  const client = useQueryClient();
+  const apps = useQuery({
+    queryKey: ['apps'],
+    queryFn: () => send<{ items: Connected[] }>('/api/chat/apps'),
+  });
+  const waiting = useQuery({
+    queryKey: ['approvals'],
+    queryFn: () => send<{ items: Waiting[] }>('/api/chat/approvals'),
+  });
+  return (
+    <section className="space-y-3">
+      <h2 className="font-semibold">Waiting for your approval</h2>
+      <Loaded query={waiting}>
+        {({ items }) =>
+          items.length ? (
+            items.map((w) => <ApprovalCard key={w.id} {...w} />)
+          ) : (
+            <p className="text-muted">Nothing is waiting.</p>
+          )
+        }
+      </Loaded>
+      <h2 className="font-semibold">Connected apps</h2>
+      <p className="text-sm">
+        To connect an AI app, give it this address: <code>{`${location.origin}/mcp`}</code>
+      </p>
+      <Loaded query={apps}>
+        {({ items }) =>
+          items.length ? (
+            <ul className="space-y-2">
+              {items.map((a) => (
+                <li key={a.id} className="flex flex-wrap items-center gap-3">
+                  <span>{a.name}</span>
+                  <span className="text-sm text-muted">
+                    {a.scopes.filter((s) => s.startsWith('erp:')).join(', ')}, last used{' '}
+                    {a.lastUsedAt ? new Date(a.lastUsedAt).toLocaleString() : 'never'}
+                  </span>
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={async () => {
+                      await send('/api/chat/apps/revoke', { id: a.id });
+                      await client.invalidateQueries();
+                    }}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted">No apps are connected.</p>
+          )
+        }
+      </Loaded>
+    </section>
+  );
+}
+
+/** The question an outside app asks before it may act for you. */
+export function Consent({
+  businesses,
+  current,
+}: {
+  businesses: { id: string; name: string }[];
+  current: string;
+}) {
+  const query = new URLSearchParams(location.search);
+  const app = query.get('client_id') ?? 'An app';
+  const scopes = (query.get('scope') ?? '').split(' ');
+  const answer = async (accept: boolean) => {
+    const result = await send<{ url?: string; redirect_uri?: string }>('/api/auth/oauth2/consent', {
+      accept,
+      oauth_query: location.search.slice(1),
+    });
+    location.assign(result.url ?? result.redirect_uri ?? '/');
+  };
+  return (
+    <section className="mx-auto max-w-sm space-y-4 p-6">
+      <h1 className="text-xl font-semibold">Connect an AI app</h1>
+      <p className="break-all">
+        <strong>{app}</strong> wants to work with your business.
+      </p>
+      <label className="flex flex-col text-sm text-muted">
+        Business
+        <select
+          className="rounded border border-line px-2 py-1 text-ink"
+          value={current}
+          onChange={async (e) => {
+            await post('/me/tenant', { tenantId: e.target.value });
+            // asked again, so the answer is tied to the business now shown
+            location.assign(`/connect${location.search}`);
+          }}
+        >
+          {!current && <option value="">Choose…</option>}
+          {businesses.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <ul className="list-disc pl-5">
+        <li>See what you can see</li>
+        {scopes.includes('erp:write') && <li>Prepare changes that you approve here</li>}
+      </ul>
+      <Form submit="Allow" action={() => answer(true)}>
+        <button type="button" className="underline" onClick={() => void answer(false)}>
+          Refuse
+        </button>
+      </Form>
+    </section>
+  );
+}

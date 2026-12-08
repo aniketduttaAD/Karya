@@ -103,7 +103,7 @@ export default defineRailway(() => {
       APP_KEY: '${{api.APP_KEY}}',
       DB_APP_PASSWORD: '${{postgres.DB_APP_PASSWORD}}',
       DB_AUTH_PASSWORD: '${{postgres.DB_AUTH_PASSWORD}}',
-      ANTHROPIC_API_KEY: preserve(),
+      GEMINI_API_KEY: preserve(),
     },
   });
 
@@ -128,7 +128,13 @@ export default defineRailway(() => {
     },
   });
 
-  const site = (name: string, root: string, upstream: string, upstreamPort: string, allow: ReturnType<typeof preserve> | string) =>
+  const site = (
+    name: string,
+    root: string,
+    upstream: string,
+    upstreamPort: string,
+    allow: ReturnType<typeof preserve> | string,
+  ) =>
     service(name, {
       source: source(),
       build: dockerfile,

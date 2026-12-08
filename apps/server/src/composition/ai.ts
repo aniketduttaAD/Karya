@@ -8,6 +8,7 @@ import { routes } from '../kernel/http.js';
 import { Registry, type Context } from '../kernel/actions.js';
 import { chat, decide, pendingApprovals } from '../modules/ai/public.js';
 import { registry } from './registry.js';
+import { appRoutes, mcpRoutes } from './mcp.js';
 import { resolveContext, type Deps } from './session.js';
 
 function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
@@ -27,6 +28,9 @@ export function aiRoutes(server: FastifyInstance, deps: Deps, model: LanguageMod
   };
   // installs the shared problem-details error handler
   routes(server, deps.appPool, new Registry(), async (r) => (await person(r)).context);
+
+  mcpRoutes(server, deps, actions, catalogue);
+  appRoutes(server, deps, person);
 
   server.post('/api/chat', async (request, reply) => {
     const me = await person(request);
