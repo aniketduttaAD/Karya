@@ -482,7 +482,7 @@ export function ItemsPage({ permissions }: Can) {
   );
 }
 
-function QuoteBox({ canCreate }: { canCreate: boolean }) {
+function QuoteBox({ permissions }: Can) {
   const quote = useMutation({
     mutationFn: (data: FormData) =>
       post<Quote>('/pricing/quote', {
@@ -501,8 +501,18 @@ function QuoteBox({ canCreate }: { canCreate: boolean }) {
           quote.mutate(new FormData(e.currentTarget));
         }}
       >
-        <Picker label="Item to price" name="itemId" kind="item" canCreate={canCreate} />
-        <Picker label="Customer, if any" name="partyId" kind="party" />
+        <Picker
+          label="Item to price"
+          name="itemId"
+          kind="item"
+          canCreate={permissions.includes('item.record.manage')}
+        />
+        <Picker
+          label="Customer, if any"
+          name="partyId"
+          kind="party"
+          canCreate={permissions.includes('party.record.manage')}
+        />
         <Field label="Quantity" name="qty" defaultValue="1" inputMode="decimal" />
         <Field label="Coupon" name="coupon" required={false} />
         <Button type="submit">Work out price</Button>
@@ -605,7 +615,12 @@ export function PricesPage({ permissions }: Can) {
                 kind="item"
                 canCreate={permissions.includes('item.record.manage')}
               />
-              <Picker label="Only for this customer" name="partyId" kind="party" />
+              <Picker
+                label="Only for this customer"
+                name="partyId"
+                kind="party"
+                canCreate={permissions.includes('party.record.manage')}
+              />
               <Field label="Price" name="rate" inputMode="decimal" />
               <Field label="From" name="validFrom" type="date" required={false} />
             </Form>
@@ -671,7 +686,7 @@ export function PricesPage({ permissions }: Can) {
           )
         }
       </Loaded>
-      <QuoteBox canCreate={permissions.includes('item.record.manage')} />
+      <QuoteBox permissions={permissions} />
     </Page>
   );
 }
