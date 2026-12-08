@@ -41,6 +41,16 @@ export const PERMISSIONS: Record<string, { label: string; ai: boolean }> = {
   'identity.role.read': { label: 'See roles', ai: true },
   'identity.role.manage': { label: 'Create and change roles', ai: false },
   'ai.settings.manage': { label: 'Turn the assistant and outside AI apps on or off', ai: false },
+  'org.company.read': { label: 'See companies and payment terms', ai: true },
+  'org.company.manage': { label: 'Change companies and payment terms', ai: false },
+  'party.record.read': { label: 'See customers and suppliers', ai: true },
+  'party.record.manage': { label: 'Add and change customers and suppliers', ai: true },
+  'item.record.read': { label: 'See items', ai: true },
+  'item.record.manage': { label: 'Add and change items', ai: true },
+  'pricing.price.read': { label: 'See prices and offers', ai: true },
+  'pricing.price.manage': { label: 'Change prices and offers', ai: false },
+  'tax.template.read': { label: 'See tax settings', ai: true },
+  'tax.template.manage': { label: 'Change tax settings', ai: false },
   'platform.activity.read': { label: 'See the activity log', ai: true },
 };
 

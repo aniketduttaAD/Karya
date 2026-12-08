@@ -222,6 +222,17 @@ describe.skipIf(!env.TEST_DB_PORT)('sign-up, tenants and roles', () => {
     const aRole = await roleId(a, 'Sales');
     await a.call('POST', '/api/v1/identity/invitations', { email: 'hidden@example.test', roleId: aRole });
     const aMember = await memberId(a, a.email);
+    const made = async (path: string, body: object) => (await a.call('POST', path, body)).body.id as string;
+    const aCompany = await made('/api/v1/org/companies', {
+      name: 'Secret Co',
+      country: 'IN',
+      currency: 'INR',
+    });
+    const aParty = await made('/api/v1/party/records', { name: 'Secret Customer' });
+    const aItem = await made('/api/v1/item/records', { code: 'S-1', name: 'Secret Item' });
+    const aList = await made('/api/v1/pricing/lists', { name: 'Secret list', currency: 'INR' });
+    const own = (body: object) => ({ body, ownOnly: true });
+    const row = [{ code: 'B-1', name: 'Mine' }];
     const b = await business();
     const attacks: Record<string, { path?: string; body?: object; ownOnly?: boolean }> = {
       'ai.settings.get': {},
@@ -237,6 +248,28 @@ describe.skipIf(!env.TEST_DB_PORT)('sign-up, tenants and roles', () => {
       },
       'identity.member.disable': { path: `/api/v1/identity/members/${aMember}/disable`, body: {} },
       'identity.role.save': { body: { id: aRole, name: 'Taken', permissions: [] } },
+      'org.company.list': {},
+      'org.company.save': { body: { id: aCompany, name: 'Taken', country: 'IN', currency: 'INR' } },
+      'org.term.list': {},
+      'org.term.save': own({ name: 'Net 30', dueDays: 30 }),
+      'party.group.list': {},
+      'party.group.save': own({ kind: 'customer', name: 'Retail' }),
+      'party.record.list': {},
+      'party.record.save': { body: { id: aParty, name: 'Taken' } },
+      'party.record.import': own({ rows: row, dryRun: false }),
+      'item.record.list': {},
+      'item.record.save': { body: { id: aItem, code: 'T-1', name: 'Taken' } },
+      'item.record.import': own({ rows: row, dryRun: false }),
+      'pricing.list.list': {},
+      'pricing.list.save': own({ name: 'Retail', currency: 'INR' }),
+      'pricing.price.set': { body: { priceListId: aList, itemId: aItem, rate: '1' } },
+      'pricing.offer.list': {},
+      'pricing.offer.save': {
+        body: { name: 'X', itemIds: [aItem], benefit: 'percent_off', value: '5', startsOn: '2026-01-01' },
+      },
+      'pricing.quote.get': { body: { lines: [{ itemId: aItem, qty: '1' }] } },
+      'tax.template.list': {},
+      'tax.template.save': own({ name: 'GST18', rows: [{ component: 'GST', rate: '18' }] }),
     };
     const all = registry(redis).all();
     // a new action fails this test until someone writes its attack
@@ -249,12 +282,79 @@ describe.skipIf(!env.TEST_DB_PORT)('sign-up, tenants and roles', () => {
         attack.body,
       );
       if (action.risk === 'read') {
-        for (const s of [aMember, aRole, a.email, a.tenantId, 'hidden@example.test']) {
+        for (const s of [
+          aMember,
+          aRole,
+          a.email,
+          a.tenantId,
+          'hidden@example.test',
+          aCompany,
+          aParty,
+          aItem,
+          'Secret',
+        ]) {
           expect(JSON.stringify(response.body)).not.toContain(s);
         }
       } else expect([action.name, response.status]).toEqual([action.name, attack.ownOnly ? 200 : 404]);
     }
     expect((await a.call('GET', '/api/v1/ai/settings')).body.chat).toBe(false);
+  });
+
+  it('prices with offers and tax, imports 10,000 items, and finds a misspelled customer', async () => {
+    const a = await business();
+    const post = async (path: string, body: object) => {
+      const response = await a.call('POST', path, body);
+      expect([path, response.status, response.body?.detail]).toEqual([path, 200, undefined]);
+      return response.body;
+    };
+    await post('/api/v1/org/companies', { name: 'Asha', country: 'IN', currency: 'INR' });
+    const list = await post('/api/v1/pricing/lists', { name: 'Retail', currency: 'INR' });
+    await post('/api/v1/tax/templates', { name: 'GST18', rows: [{ component: 'GST', rate: '18' }] });
+    const item = await post('/api/v1/item/records', {
+      code: 'TEA',
+      name: 'Tea 1kg',
+      taxCode: 'GST18',
+      barcodes: ['890001'],
+    });
+    const price = { priceListId: list.id, itemId: item.id };
+    await post('/api/v1/pricing/prices', { ...price, rate: '90' });
+    await post('/api/v1/pricing/prices', { ...price, rate: '100' });
+    await post('/api/v1/pricing/offers', {
+      name: 'Bulk',
+      minQty: '5',
+      benefit: 'percent_off',
+      value: '10',
+      startsOn: '2026-01-01',
+    });
+    const quote = await post('/api/v1/pricing/quote', { lines: [{ itemId: item.id, qty: '10' }] });
+    expect([quote.netTotal, quote.grandTotal]).toEqual(['900.00', '1062.00']);
+    expect(quote.lines[0].trace.join(' ')).toContain('Bulk');
+
+    for (let from = 0; from < 10_000; from += 2000) {
+      const rows = Array.from({ length: 2000 }, (_, i) => ({
+        code: `I-${from + i}`,
+        name: `Item ${from + i}`,
+      }));
+      const result = await post('/api/v1/item/import', { rows, dryRun: false });
+      expect([result.created, result.errors]).toEqual([2000, []]);
+    }
+    // a later file without a tax column keeps the tax; bad rows are named and the rest still go in
+    const again = await post('/api/v1/item/import', {
+      dryRun: false,
+      rows: [
+        { code: 'TEA', name: 'Tea 1 kg' },
+        { code: 'NEW', name: '' },
+      ],
+    });
+    expect([again.updated, again.errors.map((e: { row: number }) => e.row)]).toEqual([1, [3]]);
+    const [tea] = (await a.call('GET', '/api/v1/item/records?search=890001')).body.items;
+    expect([tea.name, tea.taxCode]).toEqual(['Tea 1 kg', 'GST18']);
+
+    for (const name of ['Sharma Traders', 'Sharma Trading Co', 'Verma Stores'])
+      await post('/api/v1/party/records', { name });
+    const found = (await a.call('GET', '/api/v1/party/records?search=Sharma%20Tradrs')).body.items;
+    expect(found[0].name).toBe('Sharma Traders');
+    expect(found.map((p: { name: string }) => p.name)).not.toContain('Verma Stores');
   });
 
   it('dispatches a due task exactly once and verifies the chain', async () => {

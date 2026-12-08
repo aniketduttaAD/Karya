@@ -17,3 +17,4 @@ export const ActivityList = z.object({
 export type ActivityItem = z.infer<typeof ActivityList>['items'][number];
 export * from './identity.js';
 export * from './ai.js';
+export * from './catalogue.js';

@@ -43,5 +43,6 @@ All must pass before the next phase starts. The definition of done in `docs/04-e
 - [x] Turning AI off for a tenant stops chat and rejects tokens immediately
 - [ ] Isolation and injection evaluations pass 100%
 
-Open: connect a real Claude client on the deployed app, and run the evaluations against the real Gemini model. Both are
-covered in CI only with a scripted client and a scripted model. Decisions and omissions: `docs/adr/0003-phase-02-ai.md`.
+Checked 2026-12-09: CI green on `b479dd5`, deployed to Railway, `GEMINI_API_KEY` set on `ai`. The two boxes above stay
+open: CI covers them only with a scripted client and a scripted model. To close them, connect Claude to `/mcp` on the
+deployed app, and ask the assistant real questions there. Decisions and omissions: `docs/adr/0003-phase-02-ai.md`.

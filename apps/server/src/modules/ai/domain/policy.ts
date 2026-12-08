@@ -31,7 +31,7 @@ export interface PolicyRow {
 export const DEFAULT_ROW: PolicyRow = {
   chat: true,
   mcp: true,
-  groups: ['identity', 'platform'],
+  groups: ['identity', 'platform', 'catalogue'],
   max_risk: 'commit',
   daily_tokens: 200_000,
   killed: false,
