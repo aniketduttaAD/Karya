@@ -5,6 +5,8 @@ import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanst
 import { createContext, useContext, useEffect, useState } from 'react';
 import { ActivityPage } from './activity.js';
 import { AiSettingsPage, AssistantPanel, ConnectedApps, Consent } from './assistant.js';
+import { CompanyPage, ItemsPage, PartiesPage, PricesPage, TaxPage } from './catalogue.js';
+import { Search } from './find.js';
 import { PeoplePage } from './people.js';
 import { RolesPage } from './roles.js';
 import { SecurityPage } from './security.js';
@@ -86,11 +88,23 @@ function Shell({ me }: { me: Me }) {
       {label}
     </Link>
   );
+  const pages = (
+    [
+      ['/parties', 'Customers', 'party.record.read'],
+      ['/items', 'Items', 'item.record.read'],
+      ['/prices', 'Prices', 'pricing.price.read'],
+      ['/tax', 'Tax', 'tax.template.read'],
+      ['/company', 'Company', 'org.company.read'],
+    ] as const
+  ).flatMap(([to, label, permission]): [string, string][] => (can(permission) ? [[to, label]] : []));
   return (
     <>
       <header className="flex flex-wrap items-center gap-6 border-b border-line bg-surface px-6 py-3">
         <strong>ERP</strong>
-        <nav aria-label="Main" className="flex gap-4">
+        <nav aria-label="Main" className="flex flex-wrap gap-4">
+          {pages.map(([to, label]) => (
+            <span key={to}>{item(to, label)}</span>
+          ))}
           {can('platform.activity.read') && item('/', 'Activity')}
           {can('identity.member.read') && item('/people', 'People')}
           {can('identity.role.read') && item('/roles', 'Roles')}
@@ -118,6 +132,8 @@ function Shell({ me }: { me: Me }) {
             ))}
           </select>
         </label>
+        {/* a full load, so the page opens already filtered to what was picked */}
+        <Search pages={pages} go={(to, q) => location.assign(q ? `${to}?q=${encodeURIComponent(q)}` : to)} />
         {item('/new-business', 'New business')}
         <button
           type="button"
@@ -225,6 +241,11 @@ export const router = createRouter({
     page('/', () => <ActivityPage />),
     page('/people', () => <PeoplePage permissions={useMe().permissions} />),
     page('/roles', () => <RolesPage permissions={useMe().permissions} />),
+    page('/parties', () => <PartiesPage permissions={useMe().permissions} />),
+    page('/items', () => <ItemsPage permissions={useMe().permissions} />),
+    page('/prices', () => <PricesPage permissions={useMe().permissions} />),
+    page('/tax', () => <TaxPage permissions={useMe().permissions} />),
+    page('/company', () => <CompanyPage permissions={useMe().permissions} />),
     page('/ai', () => (
       <>
         {useMe().permissions.includes('ai.settings.manage') && <AiSettingsPage />}

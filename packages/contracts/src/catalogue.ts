@@ -207,3 +207,14 @@ export const ImportResult = z.object({
   updated: z.number(),
   errors: z.array(z.object({ row: z.number(), message: z.string() })),
 });
+
+export type CompanyList = z.infer<typeof CompanyList>;
+export type GroupList = z.infer<typeof GroupList>;
+export type ImportResult = z.infer<typeof ImportResult>;
+export type ItemList = z.infer<typeof ItemList>;
+export type OfferList = z.infer<typeof OfferList>;
+export type PartyList = z.infer<typeof PartyList>;
+export type PriceLists = z.infer<typeof PriceLists>;
+export type Quote = z.infer<typeof Quote>;
+export type TaxTemplateList = z.infer<typeof TaxTemplateList>;
+export type TermList = z.infer<typeof TermList>;

@@ -13,13 +13,15 @@
   },
   "dependencies": {
     "@erp/contracts": "workspace:*",
+    "@erp/tax": "workspace:*",
     "@erp/ui": "workspace:*",
     "@scalar/api-reference": "^1.87.0",
     "@tanstack/react-query": "^5.108.6",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-table": "^8.21.3",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "read-excel-file": "^9.3.25"
   },
   "devDependencies": {
     "@storybook/addon-a11y": "^11.0.2",

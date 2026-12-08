@@ -21,6 +21,22 @@ const ARTICLES = [
     text: 'Activity shows every change, who made it, and whether it was a person or the assistant.',
   },
   {
+    title: 'Import a list of items, customers or suppliers',
+    text: 'Open Items or Customers, choose Import from CSV or Excel, pick the file, press Check, then save the good rows. Item columns: code, name, kind, unit, tax, barcode. Customer columns: code, name, type, email, phone, taxid.',
+  },
+  {
+    title: 'Prices and offers',
+    text: 'Open Prices to make a price list, set item prices and add offers. Why this price shows each step.',
+  },
+  {
+    title: 'Tax settings',
+    text: 'Open Tax and add a named tax. Put the same name in the Tax code of an item.',
+  },
+  {
+    title: 'Company and payment terms',
+    text: 'Open Company to add a company, its currency, fiscal year and payment terms.',
+  },
+  {
     title: 'Assistant settings',
     text: 'Open AI to turn the assistant on or off and see how much was used today.',
   },

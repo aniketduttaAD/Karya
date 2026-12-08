@@ -27,10 +27,10 @@ const partyColumns = `id, code, name, is_customer as "isCustomer", is_supplier a
 const itemColumns = `id, code, name, kind, stock_uom as uom, tax_code as "taxCode", group_id as "groupId", barcodes,
   parent_id as "parentId", attributes`;
 
-/** Close spellings come first, so "Sharma Tradrs" still finds Sharma Traders. */
-const matches = (extra: string) =>
-  `($1 = '' or name ilike '%' || $1 || '%' or code ilike $1 || '%' or word_similarity($1, name) > 0.35 ${extra})
-   order by case when $1 = '' then 0 else word_similarity($1, name) end desc, name limit $2`;
+/** An exact code or barcode wins; then close spellings, so "Sharma Tradrs" still finds Sharma Traders. */
+const matches = (exact: string) =>
+  `($1 = '' or name ilike '%' || $1 || '%' or code ilike $1 || '%' or word_similarity($1, name) > 0.35 or ${exact})
+   order by (${exact}) desc, case when $1 = '' then 0 else word_similarity($1, name) end desc, name limit $2`;
 
 const nextCode = async (ctx: HandlerContext) => {
   // one at a time per business, so two people cannot get the same code
@@ -158,7 +158,7 @@ export const masterActions = [
     handler: async ({ search, limit, kind }, ctx) => {
       const only = kind === 'customer' ? 'is_customer and' : kind === 'supplier' ? 'is_supplier and' : '';
       const { rows } = await ctx.tx.query(
-        `select ${partyColumns} from party where not disabled and ${only} ${matches('')}`,
+        `select ${partyColumns} from party where not disabled and ${only} ${matches('lower(code) = lower($1)')}`,
         [search, limit],
       );
       return { items: rows };
@@ -224,7 +224,7 @@ export const masterActions = [
     http: { method: 'GET', path: '/api/v1/item/records' },
     handler: async ({ search, limit }, ctx) => {
       const { rows } = await ctx.tx.query(
-        `select ${itemColumns} from item where not disabled and ${matches('or $1 = any(barcodes)')}`,
+        `select ${itemColumns} from item where not disabled and ${matches('(lower(code) = lower($1) or $1 = any(barcodes))')}`,
         [search, limit],
       );
       return { items: rows };

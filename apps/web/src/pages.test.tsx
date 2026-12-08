@@ -4,6 +4,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import axe from 'axe-core';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { CompanyPage, ItemsPage, PartiesPage, PricesPage, TaxPage } from './catalogue.js';
+import { parseCsv, toCsv, toRows } from './spreadsheet.js';
 import { ActivityPage } from './activity.js';
 import { PeoplePage } from './people.js';
 import { RolesPage } from './roles.js';
@@ -72,4 +74,45 @@ it('offers the buttons to someone who may use them', async () => {
   await screen.findByRole('button', { name: 'Remove access' });
   await screen.findByRole('option', { name: 'Sales' });
   expect(await violations(container)).toEqual([]);
+});
+
+const empty = { items: [] };
+for (const path of [
+  'party/records?search=',
+  'item/records?search=',
+  'party/groups',
+  'org/terms',
+  'org/companies',
+])
+  bodies[`/api/v1/${path}`] = empty;
+for (const path of ['pricing/lists', 'pricing/offers', 'tax/templates']) bodies[`/api/v1/${path}`] = empty;
+
+it.each([
+  ['parties', <PartiesPage permissions={[]} />, 'No customers or suppliers yet.'],
+  ['items', <ItemsPage permissions={[]} />, 'No items yet.'],
+  ['tax', <TaxPage permissions={[]} />, 'No tax settings yet.'],
+  ['company', <CompanyPage permissions={[]} />, 'No payment terms yet.'],
+])('shows an empty %s page without buttons or accessibility faults', async (_, page, text) => {
+  const { container } = draw(page);
+  await screen.findByText(text);
+  expect(screen.queryAllByRole('button')).toEqual([]);
+  expect(await violations(container)).toEqual([]);
+});
+
+it.each([
+  ['parties', <PartiesPage permissions={['party.record.manage']} />, 'No customers or suppliers yet.'],
+  ['items', <ItemsPage permissions={['item.record.manage']} />, 'No items yet.'],
+  ['prices', <PricesPage permissions={['pricing.price.manage']} />, 'No offers yet.'],
+  ['tax', <TaxPage permissions={['tax.template.manage']} />, 'No tax settings yet.'],
+])('has no accessibility faults in the %s forms', async (_, page, text) => {
+  const { container } = draw(page);
+  await screen.findByText(text);
+  expect(await violations(container)).toEqual([]);
+});
+
+it('reads quoted CSV cells and never writes a formula', () => {
+  expect(toRows(parseCsv('code,name\r\nA1,"Tea, ""green""\nloose"\n,\n'))).toEqual([
+    { code: 'A1', name: 'Tea, "green"\nloose' },
+  ]);
+  expect(toCsv([['=1+1']])).toBe('"\'=1+1"');
 });
