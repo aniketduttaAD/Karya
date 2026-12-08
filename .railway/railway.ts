@@ -10,6 +10,9 @@ const source = (rootDirectory?: string) =>
   });
 const dockerfile = { builder: 'DOCKERFILE' as const, dockerfilePath: 'deploy/Dockerfile' };
 
+// Stated so an apply never clears the size and region of a volume that holds data.
+const disk = { region: 'europe-west4-drams3a', sizeMB: 5000 };
+
 export default defineRailway(() => {
   const postgres = service('postgres', {
     source: source('deploy/postgres'),
@@ -21,7 +24,7 @@ export default defineRailway(() => {
       DB_AUTH_PASSWORD: preserve(),
       DB_ADMIN_PASSWORD: preserve(),
     },
-    volumeMounts: { '/var/lib/postgresql': volume('pgdata') },
+    volumeMounts: { '/var/lib/postgresql': volume('pgdata', disk) },
   });
 
   const valkey = service('valkey', {
@@ -29,7 +32,7 @@ export default defineRailway(() => {
     start:
       'sh -c \'exec valkey-server --appendonly yes --maxmemory-policy noeviction --dir /data --requirepass "$VALKEY_PASSWORD"\'',
     env: { VALKEY_PASSWORD: preserve() },
-    volumeMounts: { '/data': volume('valkeydata') },
+    volumeMounts: { '/data': volume('valkeydata', disk) },
   });
 
   // Test inbox: Railway blocks outbound SMTP below the Pro plan. It holds sign-in links, so MP_UI_AUTH is required.
