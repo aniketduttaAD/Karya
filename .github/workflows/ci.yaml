@@ -29,12 +29,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: server, build: "-f deploy/Dockerfile --target server ." }
-          - { name: web, build: "-f deploy/Dockerfile --target web ." }
-          - { name: postgres, build: deploy/postgres }
-          - { name: pgbouncer, build: deploy/pgbouncer }
+          # Upstream binaries (Caddy, gosu) can only be fixed upstream, so those images gate on OS packages.
+          - { name: server, build: "-f deploy/Dockerfile --target server .", scan: "os,library" }
+          - { name: web, build: "-f deploy/Dockerfile --target web .", scan: os }
+          - { name: postgres, build: deploy/postgres, scan: os }
+          - { name: pgbouncer, build: deploy/pgbouncer, scan: os }
     steps:
       - uses: actions/checkout@v5
       - run: docker build -t erp-${{ matrix.name }} ${{ matrix.build }}
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with: { image-ref: "erp-${{ matrix.name }}", severity: "CRITICAL,HIGH", exit-code: "1", ignore-unfixed: true }
+        with: { image-ref: "erp-${{ matrix.name }}", severity: "CRITICAL,HIGH", exit-code: "1", ignore-unfixed: true, vuln-type: "${{ matrix.scan }}" }

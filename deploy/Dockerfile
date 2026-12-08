@@ -10,6 +10,8 @@ COPY . .
 RUN pnpm install --frozen-lockfile
 RUN pnpm turbo run build
 RUN pnpm --filter @erp/server deploy --prod --legacy /out/server
+# an optional peer drags the TypeScript compiler into the runtime tree; nothing there runs it
+RUN rm -rf /out/server/node_modules/.pnpm/typescript@* /out/server/node_modules/.pnpm/@typescript+*
 
 FROM docker.io/library/node:26-bookworm-slim AS server
 ENV NODE_ENV=production
