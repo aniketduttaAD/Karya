@@ -104,7 +104,7 @@ export function mcpRoutes(
       if (built instanceof Response) return built;
       return createMcpHandler(() => built).fetch(request);
     },
-    { challengeScopes: ['erp:read', 'erp:write', 'offline_access'] },
+    { resource: `${deps.url}/mcp`, challengeScopes: ['erp:read', 'erp:write', 'offline_access'] },
   );
 
   server.route({
