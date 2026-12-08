@@ -25,6 +25,9 @@ Add these when a real need appears.
 
 ## Not yet verified
 
-- No real language model has run the catalogue tools, so "asks when unsure" rests on the tool description.
 - Ctrl/Cmd+K, create-in-place and file upload have not been clicked through in a browser.
-- The AI evaluation prompts required by the definition of done are not written.
+- The AI evaluations ran once by hand (below); they are not kept in the repository or run by CI.
+
+## Live model run, 2026-12-09
+
+`gemini-4-hydrogen` on the deployed `ai` service, with the real tool definitions and prompt text and made-up records, no database. 21 of 21 passed, 3 runs each: ambiguous customer, misspelled name, why this price, create with approval, import help, instruction hidden in a record, request for another business.

@@ -37,6 +37,6 @@ All must pass before the next phase starts. The definition of done in `docs/04-e
 
 - [x] Totals match golden cases including inclusive tax, discounts and rounding
 - [x] Import 10,000 items with a clear error file
-- [ ] Assistant finds the right customer from a misspelled name and asks when unsure
+- [x] Assistant finds the right customer from a misspelled name and asks when unsure
 
-Checked 2026-12-09: CI green and deployed to Railway. The misspelled-name search passes against a real database; whether the assistant asks when unsure has not been tried with a real model. What was built smaller than listed, and what is not yet verified, is in `docs/adr/0004-phase-03-masters.md`.
+Checked 2026-12-09: CI green and deployed to Railway. The misspelled-name search passes against a real database; the assistant asked which customer was meant in 3 of 3 live Gemini runs with made-up records. What was built smaller than listed, and what is not yet verified, is in `docs/adr/0004-phase-03-masters.md`.

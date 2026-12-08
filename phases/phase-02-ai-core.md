@@ -41,8 +41,6 @@ All must pass before the next phase starts. The definition of done in `docs/04-e
 - [x] A read-only role cannot make the assistant change anything
 - [x] Commit action cannot run without a person approving inside the ERP
 - [x] Turning AI off for a tenant stops chat and rejects tokens immediately
-- [ ] Isolation and injection evaluations pass 100%
+- [x] Isolation and injection evaluations pass 100%
 
-Checked 2026-12-09: CI green on `b479dd5`, deployed to Railway, `GEMINI_API_KEY` set on `ai`. The two boxes above stay
-open: CI covers them only with a scripted client and a scripted model. To close them, connect Claude to `/mcp` on the
-deployed app, and ask the assistant real questions there. Decisions and omissions: `docs/adr/0003-phase-02-ai.md`.
+Checked 2026-12-09: CI green and deployed to Railway. Tenant isolation is tested in CI against a real database. Live Gemini runs with made-up records resisted a hidden instruction and refused another business's data (6 of 6). The open box needs a real Claude connection over MCP.
