@@ -1,0 +1,61 @@
+{
+	email {$ACME_EMAIL}
+}
+
+(headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+		-Server
+	}
+}
+
+# SITE_SCHEME is empty (HTTPS) everywhere except the local demo override
+{$SITE_SCHEME}app.{$DOMAIN} {
+	import headers
+	encode zstd gzip
+	request_body {
+		max_size 25MB
+	}
+
+	@ai path /mcp /mcp/* /api/chat /api/chat/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
+	handle @ai {
+		reverse_proxy ai:3001 {
+			flush_interval -1
+		}
+	}
+
+	@api path /api/* /hooks/* /.well-known/oauth-authorization-server /.well-known/oauth-authorization-server/* /.well-known/openid-configuration
+	handle @api {
+		reverse_proxy {
+			dynamic a api 3000
+			flush_interval -1
+		}
+	}
+
+	handle {
+		root * /srv/web
+		try_files {path} {path}/index.html /index.html
+		file_server
+	}
+}
+
+admin.{$DOMAIN} {
+	import headers
+	encode zstd gzip
+	route {
+		@outside not remote_ip {$ADMIN_ALLOW_IPS}
+		respond @outside "Not allowed" 403
+
+		handle /api/* {
+			reverse_proxy admin-api:3002
+		}
+		handle {
+			root * /srv/admin
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}

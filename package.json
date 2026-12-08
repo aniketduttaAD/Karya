@@ -1,0 +1,26 @@
+{
+  "name": "erp",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.6.0",
+  "scripts": {
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "eslint . && prettier --check \"apps/**/*.{ts,tsx}\" \"packages/**/*.ts\"",
+    "test": "turbo run test",
+    "check": "turbo run build typecheck test build-stories && pnpm lint"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@typescript/native": "npm:typescript@7",
+    "eslint": "^10.16.0",
+    "eslint-import-resolver-typescript": "^4.4.6",
+    "eslint-plugin-boundaries": "^7.4.5",
+    "fast-check": "^4.11.0",
+    "prettier": "^3.10.2",
+    "turbo": "^2.11.14",
+    "typescript": "npm:@typescript/typescript6@6",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

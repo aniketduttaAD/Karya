@@ -1,0 +1,10 @@
+node_modules
+dist
+.turbo
+.env
+deploy/secrets
+deploy/backup.env
+dist-stories
+.DS_Store
+.impeccable
+apps/server/migrations

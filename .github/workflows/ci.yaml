@@ -1,0 +1,33 @@
+name: ci
+on: [push, pull_request]
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env: { TEST_DB_PORT: "5432", TEST_DB_PASSWORD: ci-only, TEST_VALKEY_PORT: "6379" }
+    steps:
+      - uses: actions/checkout@v5
+      - name: Start PostgreSQL and Valkey
+        run: |
+          mkdir sec
+          for n in owner app auth admin; do printf ci-only > sec/db_${n}_password; done
+          docker build -t erp-postgres deploy/postgres
+          docker run -d --name pg -e POSTGRES_PASSWORD=ci-only -e SECRETS_DIR=/sec -v "$PWD/sec:/sec:ro" -p 5432:5432 erp-postgres
+          docker run -d -p 6379:6379 docker.io/valkey/valkey:9 valkey-server --requirepass ci-only
+          timeout 60 sh -c 'until docker exec pg pg_isready -h 127.0.0.1 -d erp; do sleep 1; done'
+          docker cp packages/db pg:/tmp/db
+          docker exec -e PGUSER=postgres pg /tmp/db/test/run_tests.sh
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with: { node-version: 26, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+  images:
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -f deploy/Dockerfile --target server -t erp-server .
+      - run: docker build -f deploy/Dockerfile --target web -t erp-web .
+      - uses: aquasecurity/trivy-action@0.33.1
+        with: { image-ref: erp-server, severity: "CRITICAL,HIGH", exit-code: "1", ignore-unfixed: true }

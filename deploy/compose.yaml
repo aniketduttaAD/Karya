@@ -1,0 +1,300 @@
+name: erp
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "5" }
+
+x-server: &server
+  <<: *logging
+  image: ${REGISTRY:-erp}/erp-server:${VERSION:-dev}
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+x-server-env: &server-env
+  NODE_ENV: production
+  APP_URL: https://app.${DOMAIN:?set DOMAIN in .env}
+  ADMIN_URL: https://admin.${DOMAIN}
+  DB_HOST: pgbouncer
+  DB_PORT: "6432"
+  DB_NAME: erp
+  VALKEY_HOST: valkey
+  VALKEY_PASSWORD_FILE: /run/secrets/valkey_password
+  S3_ENDPOINT: http://seaweedfs:8333
+  S3_CONFIG_FILE: /run/secrets/s3_config
+  GOTENBERG_URL: http://gotenberg:3000
+  APP_KEY_FILE: /run/secrets/app_key
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD_FILE: /run/secrets/smtp_password
+  MAIL_FROM: ${MAIL_FROM:-}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
+  OTEL_TRACES_EXPORTER: ${OTEL_TRACES_EXPORTER:-otlp}
+  OTEL_METRICS_EXPORTER: none
+  OTEL_LOGS_EXPORTER: none
+  NODE_OPTIONS: --require @opentelemetry/auto-instrumentations-node/register
+
+x-health: &health
+  interval: 15s
+  timeout: 5s
+  retries: 5
+  start_period: 30s
+
+x-after-migrate: &after-migrate
+  migrate: { condition: service_completed_successfully }
+  valkey: { condition: service_healthy }
+  pgbouncer: { condition: service_started }
+
+services:
+  caddy:
+    <<: *logging
+    image: ${REGISTRY:-erp}/erp-web:${VERSION:-dev}
+    build: { context: .., dockerfile: deploy/Dockerfile, target: web }
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+      ADMIN_ALLOW_IPS: ${ADMIN_ALLOW_IPS:?set ADMIN_ALLOW_IPS in .env}
+    volumes: [caddy_data:/data, caddy_config:/config]
+    networks: [edge, backend]
+    depends_on:
+      api: { condition: service_healthy }
+
+  migrate:
+    <<: *server
+    build: { context: .., dockerfile: deploy/Dockerfile, target: server }
+    restart: "no"
+    command: ["node", "dist/main.migrate.js"]
+    environment:
+      <<: *server-env
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_OWNER_PASSWORD_FILE: /run/secrets/db_owner_password
+    secrets: [db_owner_password, app_key]
+    networks: [backend]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *server
+    command: ["node", "dist/main.api.js"]
+    deploy: { replicas: 3 }
+    environment:
+      <<: *server-env
+      PORT: "3000"
+      DB_APP_PASSWORD_FILE: /run/secrets/db_app_password
+      DB_AUTH_PASSWORD_FILE: /run/secrets/db_auth_password
+    secrets: [db_app_password, db_auth_password, valkey_password, s3_config, app_key, smtp_password]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+    networks: [backend, egress]
+    depends_on: *after-migrate
+
+  ai:
+    <<: *server
+    command: ["node", "dist/main.ai.js"]
+    environment:
+      <<: *server-env
+      PORT: "3001"
+      DB_APP_PASSWORD_FILE: /run/secrets/db_app_password
+      DB_AUTH_PASSWORD_FILE: /run/secrets/db_auth_password
+      AI_API_KEY_FILE: /run/secrets/ai_api_key
+      AI_MODEL: ${AI_MODEL:-}
+      AI_DAILY_TOKENS_PER_TENANT: ${AI_DAILY_TOKENS_PER_TENANT:-200000}
+    secrets: [db_app_password, db_auth_password, valkey_password, s3_config, app_key, smtp_password, ai_api_key]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+    networks: [backend, egress]
+    depends_on: *after-migrate
+
+  admin-api:
+    <<: *server
+    command: ["node", "dist/main.admin.js"]
+    environment:
+      <<: *server-env
+      PORT: "3002"
+      DB_ADMIN_PASSWORD_FILE: /run/secrets/db_admin_password
+    secrets: [db_admin_password, valkey_password, s3_config, app_key, smtp_password]
+    networks: [backend, egress]
+    depends_on: *after-migrate
+
+  scheduler:
+    <<: *server
+    command: ["node", "dist/main.scheduler.js"]
+    environment:
+      <<: *server-env
+      DB_APP_PASSWORD_FILE: /run/secrets/db_app_password
+    secrets: [db_app_password, valkey_password, s3_config, app_key, smtp_password]
+    networks: [backend]
+    depends_on: *after-migrate
+
+  worker:
+    <<: *server
+    command: ["node", "dist/main.worker.js", "--queues=urgent,default,email"]
+    deploy: { replicas: 2 }
+    stop_grace_period: 60s
+    environment:
+      <<: *server-env
+      DB_APP_PASSWORD_FILE: /run/secrets/db_app_password
+      AI_API_KEY_FILE: /run/secrets/ai_api_key
+    secrets: [db_app_password, valkey_password, s3_config, app_key, smtp_password, ai_api_key]
+    networks: [backend, egress]
+    depends_on: *after-migrate
+
+  worker-heavy:
+    <<: *server
+    command: ["node", "dist/main.worker.js", "--queues=heavy,ledger"]
+    stop_grace_period: 5m
+    environment:
+      <<: *server-env
+      DB_APP_PASSWORD_FILE: /run/secrets/db_app_password
+      AI_API_KEY_FILE: /run/secrets/ai_api_key
+    secrets: [db_app_password, valkey_password, s3_config, app_key, smtp_password, ai_api_key]
+    networks: [backend, egress]
+    depends_on: *after-migrate
+
+  postgres:
+    <<: *logging
+    image: ${REGISTRY:-erp}/erp-postgres:18
+    build: { context: ./postgres }
+    restart: unless-stopped
+    shm_size: 1gb
+    stop_grace_period: 2m
+    command:
+      - postgres
+      - -c
+      - max_connections=200
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-2GB}
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=pgbackrest --stanza=erp archive-push %p
+      - -c
+      - archive_timeout=300
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_super_password
+    env_file: [./backup.env]
+    secrets: [db_super_password, db_owner_password, db_app_password, db_auth_password, db_admin_password]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - pgsocket:/var/run/postgresql
+      - pgbackrest:/var/lib/pgbackrest
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d erp"]
+    networks: [backend, egress]
+
+  backup:
+    <<: *logging
+    image: ${REGISTRY:-erp}/erp-postgres:18
+    restart: unless-stopped
+    user: postgres
+    entrypoint: ["/usr/local/bin/backup-loop"]
+    environment:
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-20}
+    env_file: [./backup.env]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - pgsocket:/var/run/postgresql
+      - pgbackrest:/var/lib/pgbackrest
+    networks: [egress]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  pgbouncer:
+    <<: *logging
+    image: ${REGISTRY:-erp}/erp-pgbouncer:1
+    build: { context: ./pgbouncer }
+    restart: unless-stopped
+    secrets: [db_app_password, db_auth_password, db_admin_password]
+    networks: [backend]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  valkey:
+    <<: *logging
+    image: docker.io/valkey/valkey:9
+    restart: unless-stopped
+    command: ["sh", "-c", "exec valkey-server --appendonly yes --maxmemory-policy noeviction --requirepass \"$$(cat /run/secrets/valkey_password)\""]
+    secrets: [valkey_password]
+    volumes: [valkey_data:/data]
+    healthcheck:
+      <<: *health
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$(cat /run/secrets/valkey_password)\" valkey-cli ping | grep -q PONG"]
+    networks: [backend]
+
+  seaweedfs:
+    <<: *logging
+    image: docker.io/chrislusf/seaweedfs:${SEAWEEDFS_VERSION:-latest}
+    restart: unless-stopped
+    command: ["server", "-dir=/data", "-s3", "-s3.config=/run/secrets/s3_config", "-ip=seaweedfs", "-ip.bind=0.0.0.0"]
+    secrets: [s3_config]
+    volumes: [files:/data]
+    networks: [backend]
+
+  gotenberg:
+    <<: *logging
+    image: docker.io/gotenberg/gotenberg:8
+    restart: unless-stopped
+    networks: [backend]
+
+  mailpit:
+    image: docker.io/axllent/mailpit:latest
+    profiles: [dev]
+    ports: ["127.0.0.1:8025:8025"]
+    networks: [backend, edge]
+
+  observability:
+    image: docker.io/grafana/otel-lgtm:latest
+    profiles: [observability]
+    ports: ["127.0.0.1:3300:3000"]
+    volumes: [observability_data:/data]
+    networks: [backend, edge]
+
+  clamav:
+    image: docker.io/clamav/clamav:stable
+    profiles: [antivirus]
+    restart: unless-stopped
+    volumes: [clamav_data:/var/lib/clamav]
+    networks: [backend, egress]
+
+networks:
+  edge:
+  egress:
+  backend:
+    internal: true
+
+volumes:
+  pgdata:
+  pgsocket:
+  pgbackrest:
+  valkey_data:
+  files:
+  caddy_data:
+  caddy_config:
+  observability_data:
+  clamav_data:
+
+secrets:
+  db_super_password: { file: ./secrets/db_super_password }
+  db_owner_password: { file: ./secrets/db_owner_password }
+  db_app_password: { file: ./secrets/db_app_password }
+  db_auth_password: { file: ./secrets/db_auth_password }
+  db_admin_password: { file: ./secrets/db_admin_password }
+  valkey_password: { file: ./secrets/valkey_password }
+  app_key: { file: ./secrets/app_key }
+  s3_config: { file: ./secrets/s3_config }
+  smtp_password: { file: ./secrets/smtp_password }
+  ai_api_key: { file: ./secrets/ai_api_key }

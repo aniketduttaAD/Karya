@@ -1,0 +1,37 @@
+{
+  "name": "@erp/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "stories": "storybook dev -p 6006",
+    "build-stories": "storybook build -o dist-stories --quiet",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@erp/contracts": "workspace:*",
+    "@scalar/api-reference": "^1.87.0",
+    "@tanstack/react-query": "^5.108.6",
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-table": "^8.21.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "^11.0.2",
+    "@storybook/react-vite": "^11.0.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "axe-core": "^4.14.1",
+    "jsdom": "^31.0.1",
+    "storybook": "^11.0.2",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.1"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "tasks": {
+    "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
+    "typecheck": { "dependsOn": ["^build"] },
+    "build-stories": { "dependsOn": ["^build"], "outputs": ["dist-stories/**"] },
+    "test": { "dependsOn": ["^build"], "cache": false, "passThroughEnv": ["TEST_*"] }
+  }
+}

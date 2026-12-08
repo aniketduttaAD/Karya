@@ -1,0 +1,6 @@
+{
+  "name": "@erp/admin",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": { "build": "rm -rf dist && mkdir dist && cp index.html dist/" }
+}
