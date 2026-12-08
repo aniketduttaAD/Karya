@@ -23,6 +23,7 @@ interface Business {
   status: 'active' | 'suspended';
   modules: string[];
   members: number;
+  ai: { chat: boolean; mcp: boolean; maxRisk: string; dailyTokens: number; killed: boolean } | null;
   created_at: string;
 }
 
@@ -51,6 +52,52 @@ function BusinessPage({
       </p>
       {canChange && (
         <>
+          <h2 className="font-semibold">AI policy</h2>
+          <Form
+            key={JSON.stringify(business.ai)}
+            submit="Save AI policy"
+            done="Saved."
+            action={async (data) => {
+              await post(`/tenants/${business.id}/ai`, {
+                chat: data.has('chat'),
+                mcp: data.has('mcp'),
+                killed: data.has('killed'),
+                maxRisk: text(data, 'maxRisk'),
+                dailyTokens: Number(text(data, 'dailyTokens')),
+                reason: text(data, 'reason'),
+              });
+              await client.invalidateQueries();
+            }}
+          >
+            {(
+              [
+                ['chat', 'Assistant allowed', business.ai?.chat ?? true],
+                ['mcp', 'Outside AI apps allowed', business.ai?.mcp ?? true],
+                ['killed', 'Stop all AI now', business.ai?.killed ?? false],
+              ] as const
+            ).map(([name, label, on]) => (
+              <label key={name} className="flex gap-2">
+                <input type="checkbox" name={name} defaultChecked={on} />
+                {label}
+              </label>
+            ))}
+            <label className="flex flex-col text-sm text-muted">
+              Highest level
+              <select name="maxRisk" defaultValue={business.ai?.maxRisk ?? 'commit'}>
+                <option value="read">read</option>
+                <option value="draft">draft</option>
+                <option value="commit">commit</option>
+              </select>
+            </label>
+            <Field
+              label="Tokens per day"
+              name="dailyTokens"
+              type="number"
+              min={0}
+              defaultValue={business.ai?.dailyTokens ?? 200000}
+            />
+            <Field label="Reason for the AI change" name="reason" minLength={5} maxLength={300} />
+          </Form>
           <h2 className="font-semibold">Modules</h2>
           <Form
             key={business.modules.join()}

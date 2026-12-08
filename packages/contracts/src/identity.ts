@@ -36,10 +36,11 @@ export type Roles = z.infer<typeof RoleList>;
 
 /** The permission catalogue in plain words. `ai` says whether the assistant may ever use it. */
 export const PERMISSIONS: Record<string, { label: string; ai: boolean }> = {
-  'identity.member.read': { label: 'See people', ai: false },
-  'identity.member.manage': { label: 'Invite people, change their roles, remove access', ai: false },
-  'identity.role.read': { label: 'See roles', ai: false },
+  'identity.member.read': { label: 'See people', ai: true },
+  'identity.member.manage': { label: 'Invite people, change their roles, remove access', ai: true },
+  'identity.role.read': { label: 'See roles', ai: true },
   'identity.role.manage': { label: 'Create and change roles', ai: false },
+  'ai.settings.manage': { label: 'Turn the assistant and outside AI apps on or off', ai: false },
   'platform.activity.read': { label: 'See the activity log', ai: true },
 };
 

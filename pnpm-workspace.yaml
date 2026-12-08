@@ -6,3 +6,6 @@ allowBuilds:
   msgpackr-extract: false
   protobufjs: false
   vue-demi: false
+minimumReleaseAgeExclude:
+  - '@modelcontextprotocol/core@2.5.0'
+  - '@modelcontextprotocol/server@2.5.0'

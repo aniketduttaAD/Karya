@@ -87,6 +87,23 @@ export default defineRailway(() => {
     },
   });
 
+  const ai = service('ai', {
+    source: source(),
+    build: dockerfile,
+    start: 'node dist/main.ai.js',
+    healthcheck: '/health/ready',
+    env: {
+      ...shared,
+      ...urls,
+      TARGET: 'server',
+      PORT: '3001',
+      APP_KEY: '${{api.APP_KEY}}',
+      DB_APP_PASSWORD: '${{postgres.DB_APP_PASSWORD}}',
+      DB_AUTH_PASSWORD: '${{postgres.DB_AUTH_PASSWORD}}',
+      ANTHROPIC_API_KEY: preserve(),
+    },
+  });
+
   const worker = service('worker', {
     source: source(),
     build: dockerfile,
@@ -121,6 +138,7 @@ export default defineRailway(() => {
         UPSTREAM_HOST: `\${{${upstream}.RAILWAY_PRIVATE_DOMAIN}}`,
         UPSTREAM_PORT: upstreamPort,
         ALLOW_IPS: allow,
+        ...(name === 'web' ? { AI_HOST: '${{ai.RAILWAY_PRIVATE_DOMAIN}}' } : {}),
       },
     });
 
@@ -131,6 +149,7 @@ export default defineRailway(() => {
       mailpit,
       api,
       adminApi,
+      ai,
       worker,
       scheduler,
       site('web', '/srv/web', 'api', '3000', '0.0.0.0/0 ::/0'),

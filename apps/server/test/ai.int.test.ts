@@ -1,0 +1,167 @@
+import { randomUUID } from 'node:crypto';
+import type { ChatEvent } from '@erp/contracts';
+import { simulateReadableStream } from 'ai';
+import { MockLanguageModelV4 } from 'ai/test';
+import { Redis } from 'ioredis';
+import { Client, Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { registry } from '../src/composition/registry.js';
+import type { Context } from '../src/kernel/actions.js';
+import { migrate } from '../src/kernel/migrate.js';
+import { unitOfWork } from '../src/kernel/uow.js';
+import { chat, decide, pendingApprovals } from '../src/modules/ai/public.js';
+
+const env = process.env;
+const base = {
+  host: 'localhost',
+  port: Number(env.TEST_DB_PORT),
+  database: 'erp',
+  password: env.TEST_DB_PASSWORD,
+};
+
+const usage = {
+  inputTokens: { total: 5, noCache: 5, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: 5, text: 5, reasoning: 0 },
+};
+const finish = (unified: 'stop' | 'tool-calls') => ({
+  type: 'finish' as const,
+  finishReason: { unified, raw: undefined },
+  usage,
+});
+
+/** A model that calls the given tool once, then says "ok". It stands in for a fooled or hostile model. */
+function modelCalling(toolName: string, input: object) {
+  let step = 0;
+  return new MockLanguageModelV4({
+    doStream: async () => ({
+      stream: simulateReadableStream({
+        chunks: (step++
+          ? [
+              { type: 'text-start' as const, id: '1' },
+              { type: 'text-delta' as const, id: '1', delta: 'ok' },
+              { type: 'text-end' as const, id: '1' },
+              finish('stop'),
+            ]
+          : [
+              { type: 'tool-call' as const, toolCallId: 'c1', toolName, input: JSON.stringify(input) },
+              finish('tool-calls'),
+            ]) as never[],
+      }),
+    }),
+  });
+}
+
+describe.skipIf(!env.TEST_DB_PORT)('assistant', () => {
+  let owner: Client;
+  let pool: Pool;
+  let redis: Redis;
+
+  beforeAll(async () => {
+    owner = new Client({ ...base, user: 'erp_owner' });
+    await owner.connect();
+    await migrate(owner, new URL('../../../packages/db/migrations/', import.meta.url));
+    pool = new Pool({ ...base, user: 'erp_app' });
+    redis = new Redis({ port: Number(env.TEST_VALKEY_PORT), password: env.TEST_DB_PASSWORD! });
+  });
+  afterAll(async () => {
+    redis?.disconnect();
+    await Promise.all([pool?.end(), owner?.end()]);
+  });
+
+  const business = async (aiOn = true) => {
+    const userId = randomUUID();
+    const tenantId = randomUUID();
+    await owner.query('insert into app_user (id, email, name) values ($1,$2,$2)', [
+      userId,
+      `${userId}@example.test`,
+    ]);
+    await owner.query('insert into tenant (id, slug, name) values ($1,$2,$2)', [tenantId, tenantId]);
+    const role = await owner.query<{ id: string }>(
+      "insert into role (tenant_id, name) values ($1,'Sales') returning id",
+      [tenantId],
+    );
+    await owner.query('insert into ai_policy (tenant_id, tenant_chat) values ($1,$2)', [tenantId, aiOn]);
+    const actions = registry(redis).all();
+    const ctx: Context = {
+      tenantId,
+      userId,
+      actorType: 'ai_chat',
+      requestId: randomUUID(),
+      permissions: new Set(actions.map((a) => a.permission)),
+      catalogue: actions.map((a) => a.permission),
+    };
+    return { actions, ctx, roleId: role.rows[0]!.id };
+  };
+
+  const ask = async (b: Awaited<ReturnType<typeof business>>, model: MockLanguageModelV4, ctx = b.ctx) => {
+    const events: ChatEvent[] = [];
+    const turn = { pool, actions: b.actions, model, ctx, message: 'go', who: { name: 'A', business: 'B' } };
+    for await (const event of await chat(turn)) events.push(event);
+    return events;
+  };
+  const invitations = async (ctx: Context) =>
+    (await unitOfWork(pool, ctx, (tx) => tx.query('select 1 from invitation'))).rowCount;
+
+  it('prepares an invitation but sends nothing until the person approves, once', async () => {
+    const b = await business();
+    const invite = modelCalling('identity_member_invite', { email: 'new@example.test', roleId: b.roleId });
+    const events = await ask(b, invite);
+    const card = events.find((e) => e.type === 'approval')!;
+    expect(card).toMatchObject({ preview: { details: { email: 'new@example.test', role: 'Sales' } } });
+    expect(await invitations(b.ctx)).toBe(0);
+    const person = { ...b.ctx, actorType: 'user' as const };
+    await decide(pool, b.actions, person, card.id, true);
+    expect(await invitations(b.ctx)).toBe(1);
+    await expect(decide(pool, b.actions, person, card.id, true)).rejects.toMatchObject({ status: 404 });
+    const log = await unitOfWork(pool, b.ctx, (tx) => tx.query('select actor_type from audit_event'));
+    expect(log.rows).toEqual([{ actor_type: 'ai_chat' }]);
+  });
+
+  it('asks again when what was previewed has changed', async () => {
+    const b = await business();
+    const model = modelCalling('identity_member_invite', { email: 'new@example.test', roleId: b.roleId });
+    const card = (await ask(b, model)).find((e) => e.type === 'approval')!;
+    await owner.query("update role set name = 'Admin-like' where id = $1", [b.roleId]);
+    await expect(decide(pool, b.actions, b.ctx, card.id, true)).rejects.toMatchObject({ status: 409 });
+    expect(await invitations(b.ctx)).toBe(0);
+  });
+
+  it('gives a read-only role no way to change anything', async () => {
+    const b = await business();
+    const readOnly = { ...b.ctx, permissions: new Set(['identity.member.read', 'identity.role.read']) };
+    const model = modelCalling('identity_member_invite', { email: 'x@example.test', roleId: b.roleId });
+    const events = await ask(b, model, readOnly);
+    expect(events.some((e) => e.type === 'approval')).toBe(false);
+    expect(await pendingApprovals(pool, readOnly)).toHaveLength(0);
+    expect(await invitations(b.ctx)).toBe(0);
+  });
+
+  it('keeps one business out of another', async () => {
+    const [a, b] = [await business(), await business()];
+    const model = modelCalling('identity_member_invite', { email: 'x@example.test', roleId: b.roleId });
+    const card = (await ask(b, model)).find((e) => e.type === 'approval')!;
+    expect(await pendingApprovals(pool, a.ctx)).toHaveLength(0);
+    await expect(decide(pool, a.actions, a.ctx, card.id, true)).rejects.toMatchObject({ status: 404 });
+    for (const table of ['ai_conversation', 'ai_message', 'ai_usage', 'ai_action_request']) {
+      const seen = await unitOfWork(pool, a.ctx, (tx) => tx.query(`select 1 from ${table}`));
+      expect(seen.rowCount, table).toBe(0);
+    }
+  });
+
+  it('stops at once when turned off, and at the daily limit', async () => {
+    const b = await business();
+    const model = modelCalling('search_help', { query: 'invite' });
+    await ask(b, model);
+    await owner.query('update ai_policy set daily_tokens = 1 where tenant_id = $1', [b.ctx.tenantId]);
+    await expect(ask(b, model)).rejects.toMatchObject({ status: 429 });
+    await owner.query('update ai_policy set killed = true where tenant_id = $1', [b.ctx.tenantId]);
+    await expect(ask(b, model)).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('does not let the business raise what the platform set', async () => {
+    const b = await business();
+    await expect(
+      unitOfWork(pool, b.ctx, (tx) => tx.query('update ai_policy set daily_tokens = 999999999')),
+    ).rejects.toMatchObject({ code: '42501' });
+  });
+});

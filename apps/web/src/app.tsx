@@ -2,8 +2,9 @@ import type { Me } from '@erp/contracts';
 import { api, ApiError, authClient, Button, Field, Form, Loaded, post, SignIn, text, unwrap } from '@erp/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { ActivityPage } from './activity.js';
+import { AiSettingsPage, AssistantPanel } from './assistant.js';
 import { PeoplePage } from './people.js';
 import { RolesPage } from './roles.js';
 import { SecurityPage } from './security.js';
@@ -79,6 +80,7 @@ function NewBusiness() {
 
 function Shell({ me }: { me: Me }) {
   const can = (p: string) => me.permissions.includes(p);
+  const [assistant, setAssistant] = useState(false);
   const item = (to: string, label: string) => (
     <Link to={to} className="text-sm text-accent underline" activeProps={{ 'aria-current': 'page' }}>
       {label}
@@ -92,6 +94,7 @@ function Shell({ me }: { me: Me }) {
           {can('platform.activity.read') && item('/', 'Activity')}
           {can('identity.member.read') && item('/people', 'People')}
           {can('identity.role.read') && item('/roles', 'Roles')}
+          {can('ai.settings.manage') && item('/ai', 'AI')}
           {item('/security', 'Security')}
           <a href="/docs/" className="text-sm text-accent underline">
             API reference
@@ -116,6 +119,14 @@ function Shell({ me }: { me: Me }) {
           </select>
         </label>
         {item('/new-business', 'New business')}
+        <button
+          type="button"
+          aria-expanded={assistant}
+          className="text-sm underline"
+          onClick={() => setAssistant(!assistant)}
+        >
+          Assistant
+        </button>
         <button type="button" className="text-sm underline" onClick={() => void signOut()}>
           Sign out
         </button>
@@ -127,6 +138,7 @@ function Shell({ me }: { me: Me }) {
             {item('/security', 'Turn it on')}
           </p>
         )}
+        {assistant && <AssistantPanel />}
         <Outlet />
       </main>
     </>
@@ -183,6 +195,7 @@ export const router = createRouter({
     page('/', () => <ActivityPage />),
     page('/people', () => <PeoplePage permissions={useMe().permissions} />),
     page('/roles', () => <RolesPage permissions={useMe().permissions} />),
+    page('/ai', () => <AiSettingsPage />),
     page('/security', () => <SecurityPage twoFactor={useMe().user.twoFactor} />),
     page('/new-business', () => <NewBusiness />),
     // these two are drawn by the gate

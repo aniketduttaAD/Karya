@@ -94,6 +94,168 @@
         }
       }
     },
+    "/api/v1/ai/settings": {
+      "get": {
+        "operationId": "ai.settings.get",
+        "summary": "See AI settings",
+        "description": "Whether the assistant and outside AI apps are on, and how much was used today.",
+        "tags": [
+          "ai"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "chat": {
+                      "type": "boolean"
+                    },
+                    "mcp": {
+                      "type": "boolean"
+                    },
+                    "maxRisk": {
+                      "type": "string",
+                      "enum": [
+                        "read",
+                        "draft",
+                        "commit"
+                      ]
+                    },
+                    "platform": {
+                      "type": "object",
+                      "properties": {
+                        "chat": {
+                          "type": "boolean"
+                        },
+                        "mcp": {
+                          "type": "boolean"
+                        },
+                        "maxRisk": {
+                          "type": "string",
+                          "enum": [
+                            "read",
+                            "draft",
+                            "commit"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "chat",
+                        "mcp",
+                        "maxRisk"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "usage": {
+                      "type": "object",
+                      "properties": {
+                        "tokens": {
+                          "type": "number"
+                        },
+                        "limit": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "tokens",
+                        "limit"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "chat",
+                    "mcp",
+                    "maxRisk",
+                    "platform",
+                    "usage"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {}
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "ai.settings.save",
+        "summary": "Change AI settings",
+        "description": "Turns the assistant and outside AI apps on or off for this business.",
+        "tags": [
+          "ai"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "chat": {
+                    "type": "boolean"
+                  },
+                  "mcp": {
+                    "type": "boolean"
+                  },
+                  "maxRisk": {
+                    "type": "string",
+                    "enum": [
+                      "read",
+                      "draft",
+                      "commit"
+                    ]
+                  }
+                },
+                "required": [
+                  "chat",
+                  "mcp",
+                  "maxRisk"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details",
+            "content": {
+              "application/problem+json": {}
+            }
+          }
+        }
+      }
+    },
     "/api/v1/identity/members": {
       "get": {
         "operationId": "identity.member.list",
@@ -214,7 +376,7 @@
       "post": {
         "operationId": "identity.member.invite",
         "summary": "Invite a person",
-        "description": "Emails an invitation to join this business with one role.",
+        "description": "Emails an invitation to join this business with one role. roleId comes from the role list; use only an email the user typed.",
         "tags": [
           "identity"
         ],
@@ -418,7 +580,7 @@
       "get": {
         "operationId": "identity.role.list",
         "summary": "List roles",
-        "description": "Roles in this business and every permission that exists.",
+        "description": "Roles in this business with their ids, and every permission that exists.",
         "tags": [
           "identity"
         ],

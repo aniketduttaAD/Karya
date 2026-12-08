@@ -16,6 +16,7 @@ import { missing } from '../domain/access.js';
 import type { AccessCache } from '../domain/ports.js';
 
 const ai = { expose: false, group: 'identity' };
+const exposed = { expose: true, group: 'identity' };
 
 /** Locks the Owner role first, so two requests cannot each remove "the other" owner. */
 async function ownerRole(ctx: HandlerContext): Promise<string> {
@@ -91,7 +92,7 @@ export function identityActions(cache: AccessCache) {
       permission: 'identity.member.read',
       risk: 'read',
       idempotent: false,
-      ai,
+      ai: exposed,
       http: { method: 'GET', path: '/api/v1/identity/members' },
       handler: async (_, ctx) => {
         const members = await ctx.tx.query(
@@ -120,14 +121,19 @@ export function identityActions(cache: AccessCache) {
     defineAction({
       name: 'identity.member.invite',
       title: 'Invite a person',
-      description: 'Emails an invitation to join this business with one role.',
+      description:
+        'Emails an invitation to join this business with one role. roleId comes from the role list; use only an email the user typed.',
       input: InviteInput,
       output: Ok,
       permission: 'identity.member.manage',
-      risk: 'restricted',
+      risk: 'commit',
       idempotent: true,
-      ai,
+      ai: exposed,
       http: { method: 'POST', path: '/api/v1/identity/invitations' },
+      preview: async ({ email, roleId }, tx) => ({
+        email,
+        role: (await tx.query('select name from role where id = $1', [roleId])).rows[0]?.name ?? null,
+      }),
       handler: async ({ email, roleId }, ctx) => {
         requireHeld(ctx, await permissionsOf(ctx, [roleId]));
         const token = randomBytes(32).toString('base64url');
@@ -196,13 +202,13 @@ export function identityActions(cache: AccessCache) {
     defineAction({
       name: 'identity.role.list',
       title: 'List roles',
-      description: 'Roles in this business and every permission that exists.',
+      description: 'Roles in this business with their ids, and every permission that exists.',
       input: Nothing,
       output: RoleList,
       permission: 'identity.role.read',
       risk: 'read',
       idempotent: false,
-      ai,
+      ai: exposed,
       http: { method: 'GET', path: '/api/v1/identity/roles' },
       handler: async (_, ctx) => {
         const { rows } = await ctx.tx.query(

@@ -5,6 +5,7 @@ export const ROLE_TEMPLATES: Record<string, string[]> = {
     'identity.member.manage',
     'identity.role.read',
     'identity.role.manage',
+    'ai.settings.manage',
     'platform.activity.read',
   ],
   Auditor: ['identity.member.read', 'identity.role.read', 'platform.activity.read'],

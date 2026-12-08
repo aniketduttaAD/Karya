@@ -48,10 +48,10 @@ describe('access rules', () => {
 
 describe('permission catalogue', () => {
   it('names every permission and says whether the assistant may use it', () => {
+    const actions = registry({} as Redis).all();
+    // true when at least one action behind the permission is offered to the assistant
     const expected = Object.fromEntries(
-      registry({} as Redis)
-        .all()
-        .map((a) => [a.permission, a.ai.expose]),
+      actions.map((a) => [a.permission, actions.some((b) => b.permission === a.permission && b.ai.expose)]),
     );
     const listed = Object.fromEntries(Object.entries(PERMISSIONS).map(([p, v]) => [p, v.ai]));
     expect(listed).toEqual(expected);

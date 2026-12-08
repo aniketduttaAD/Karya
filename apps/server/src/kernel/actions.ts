@@ -39,6 +39,8 @@ export interface Action<I extends z.ZodType = z.ZodType, O extends z.ZodType = z
   idempotent: boolean;
   ai: { expose: boolean; group: string };
   http: { method: 'GET' | 'POST' | 'PATCH' | 'DELETE'; path: string };
+  /** What a person is shown before approving an AI request: names, not ids. */
+  preview?(input: z.output<I>, tx: PoolClient): Promise<Record<string, unknown>>;
   handler(input: z.output<I>, ctx: HandlerContext): Promise<z.input<O>>;
 }
 
