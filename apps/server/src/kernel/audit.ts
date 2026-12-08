@@ -54,3 +54,32 @@ export async function writeAudit(tx: PoolClient, entry: AuditEntry): Promise<voi
     ],
   );
 }
+
+/** Recomputes the tenant's chain. Returns the id of the first row that does not match, or null. */
+export async function verifyAudit(tx: PoolClient, tenantId: string): Promise<string | null> {
+  const { rows } = await tx.query(
+    `select id, at, actor_type, actor_id, action, record_type, record_id, changes, request_id, prev_hash, hash
+     from audit_event where tenant_id = $1 order by at, id`,
+    [tenantId],
+  );
+  let previous: Buffer | null = null;
+  for (const r of rows) {
+    const expected = sha256(
+      previous ?? '',
+      canonical({
+        tenantId,
+        actorType: r.actor_type,
+        actorId: r.actor_id ?? undefined,
+        action: r.action,
+        recordType: r.record_type,
+        recordId: r.record_id ?? undefined,
+        changes: r.changes ?? undefined,
+        requestId: r.request_id,
+        at: r.at.toISOString(),
+      }),
+    );
+    if (!expected.equals(r.hash)) return r.id as string;
+    previous = r.hash as Buffer;
+  }
+  return null;
+}

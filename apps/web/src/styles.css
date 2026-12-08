@@ -1,11 +1,2 @@
 @import 'tailwindcss';
-
-@theme {
-  --color-surface: #ffffff;
-  --color-canvas: #f6f7f9;
-  --color-ink: #17202a;
-  --color-muted: #5b6673;
-  --color-line: #d9dee5;
-  --color-accent: #1d4ed8;
-  --color-danger: #b91c1c;
-}
+@import '@erp/ui/styles.css';

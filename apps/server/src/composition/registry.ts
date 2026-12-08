@@ -1,4 +1,7 @@
+import type { Redis } from 'ioredis';
 import { Registry } from '../kernel/actions.js';
-import { createPing, listActivity } from '../modules/platform/actions.js';
+import { identityActions, permissionCache } from '../modules/identity/public.js';
+import { listActivity } from '../modules/platform/public.js';
 
-export const registry = () => new Registry().add(createPing, listActivity);
+export const registry = (redis: Redis) =>
+  new Registry().add(listActivity).add(...identityActions(permissionCache(redis)));

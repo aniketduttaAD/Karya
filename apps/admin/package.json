@@ -2,5 +2,24 @@
   "name": "@erp/admin",
   "version": "0.0.0",
   "private": true,
-  "scripts": { "build": "rm -rf dist && mkdir dist && cp index.html dist/" }
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5174",
+    "build": "vite build",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@erp/ui": "workspace:*",
+    "@scalar/api-reference": "^1.87.0",
+    "@tanstack/react-query": "^5.108.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.1"
+  }
 }

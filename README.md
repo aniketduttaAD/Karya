@@ -98,10 +98,18 @@ ERPNext, HRMS and India Compliance are GPL v3 and Frappe CRM is AGPL v3. Reprodu
 
 ```bash
 cd deploy && ./setup.sh        # then set DOMAIN=localhost, ADMIN_ALLOW_IPS=0.0.0.0/0, PG_SHARED_BUFFERS=256MB in .env
-COMPOSE_FILE=compose.yaml:compose.demo.yaml podman compose up -d --build
+COMPOSE_FILE=compose.yaml:compose.demo.yaml podman compose --profile dev up -d --build
 ```
 
-Open `http://app.localhost:8080/` (API client at `/docs/`). The demo override turns sign-in off: never use it with real data.
+Open `http://app.localhost:8080/` and create an account. Emails land in Mailpit at `http://localhost:8025/`. API client: `/docs/`.
+
+For the admin site, turn on two-step sign-in for your account, then:
+
+```bash
+podman compose exec admin-api node dist/main.admin.js create-superadmin you@example.com
+```
+
+and open `http://admin.localhost:8080/`. The demo override is plain HTTP: never use it with real data.
 
 ## Run the tests
 

@@ -6,16 +6,19 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { runAction, type Context, type Registry } from './actions.js';
 import { Problem } from './errors.js';
-import { openApi } from './openapi.js';
+import { openApi, type PlainRoute } from './openapi.js';
 
 /** Turns a request into a context, or throws. Phase 01 replaces this with sessions. */
-export type Authenticate = (request: FastifyRequest) => Omit<Context, 'requestId'>;
+export type Authenticate = (
+  request: FastifyRequest,
+) => Omit<Context, 'requestId'> | Promise<Omit<Context, 'requestId'>>;
 
 export function routes(
   server: FastifyInstance,
   pool: Pool,
   registry: Registry,
   authenticate: Authenticate,
+  plain: PlainRoute[] = [],
 ): void {
   server.setErrorHandler((error: Error & { statusCode?: number }, request, reply) => {
     const known =
@@ -37,25 +40,41 @@ export function routes(
     });
   });
 
-  const spec = openApi(registry.all());
+  const spec = openApi(registry.all(), plain);
   server.get('/api/v1/openapi.json', async (request) => {
-    authenticate(request);
+    await authenticate(request);
     return spec;
   });
 
+  const catalogue = [...new Set(registry.all().map((a) => a.permission))];
   for (const action of registry.all()) {
     server.route({
       method: action.http.method,
       url: action.http.path.replace(/\{(\w+)\}/g, ':$1'),
       handler: async (request) => {
-        const context: Context = { ...authenticate(request), requestId: request.id };
-        const input = action.http.method === 'GET' ? request.query : request.body;
+        const context: Context = { ...(await authenticate(request)), requestId: request.id, catalogue };
+        const input =
+          action.http.method === 'GET'
+            ? request.query
+            : { ...(request.body as object), ...(request.params as object) };
         const key = request.headers['idempotency-key'];
-        return runAction(pool, action, input, context, typeof key === 'string' ? key : undefined);
+        const output = await runAction(
+          pool,
+          action,
+          input,
+          context,
+          typeof key === 'string' ? key : undefined,
+        );
+        // fresh results and idempotent replays alike pass through field policies
+        return context.redact ? context.redact(action.name.split('.')[1]!, output) : output;
       },
     });
   }
 }
+
+/** Links in sign-in emails carry one-time secrets in the query or path; neither belongs in a log. */
+export const loggedUrl = (url: string) =>
+  url.replace(/\?.*$/, '').replace(/(\/reset-password\/)[^/]+/, '$1[redacted]');
 
 export async function serve(options: {
   port: number;
@@ -64,7 +83,14 @@ export async function serve(options: {
 }): Promise<NestFastifyApplication> {
   class AppModule {}
   Module({})(AppModule);
-  const adapter = new FastifyAdapter({ logger: true, genReqId: () => randomUUID() });
+  const adapter = new FastifyAdapter({
+    logger: {
+      serializers: {
+        req: (r: { method: string; url: string }) => ({ method: r.method, url: loggedUrl(r.url) }),
+      },
+    },
+    genReqId: () => randomUUID(),
+  });
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, adapter, {
     logger: ['error', 'warn'],
   });

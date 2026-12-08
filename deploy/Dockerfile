@@ -20,6 +20,7 @@ USER node
 CMD ["node", "dist/main.api.js"]
 
 FROM docker.io/library/caddy:2 AS web
+RUN apk upgrade --no-cache
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /repo/apps/web/dist /srv/web
 COPY --from=build /repo/apps/admin/dist /srv/admin

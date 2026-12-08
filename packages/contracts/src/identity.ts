@@ -1,0 +1,52 @@
+import { z } from 'zod';
+
+const Id = z.uuid();
+export const Nothing = z.object({});
+export const Ok = z.object({ ok: z.literal(true) });
+export const ById = z.object({ id: Id });
+
+export const MemberList = z.object({
+  items: z.array(
+    z.object({
+      id: Id,
+      name: z.string(),
+      email: z.string(),
+      status: z.string(),
+      roles: z.array(z.object({ id: Id, name: z.string() })),
+    }),
+  ),
+  invitations: z.array(z.object({ id: Id, email: z.string(), role: z.string(), expiresAt: z.string() })),
+});
+export const InviteInput = z.object({ email: z.email().max(200), roleId: Id });
+export const SetRolesInput = z.object({ id: Id, roleIds: z.array(Id).min(1).max(20) });
+
+export const RoleList = z.object({
+  items: z.array(
+    z.object({ id: Id, name: z.string(), isSystem: z.boolean(), permissions: z.array(z.string()) }),
+  ),
+  catalogue: z.array(z.string()),
+});
+export const SaveRoleInput = z.object({
+  id: Id.optional(),
+  name: z.string().trim().min(1).max(60),
+  permissions: z.array(z.string()).max(500),
+});
+export type Members = z.infer<typeof MemberList>;
+export type Roles = z.infer<typeof RoleList>;
+
+/** The permission catalogue in plain words. `ai` says whether the assistant may ever use it. */
+export const PERMISSIONS: Record<string, { label: string; ai: boolean }> = {
+  'identity.member.read': { label: 'See people', ai: false },
+  'identity.member.manage': { label: 'Invite people, change their roles, remove access', ai: false },
+  'identity.role.read': { label: 'See roles', ai: false },
+  'identity.role.manage': { label: 'Create and change roles', ai: false },
+  'platform.activity.read': { label: 'See the activity log', ai: true },
+};
+
+export interface Me {
+  user: { name: string; email: string; twoFactor: boolean };
+  businesses: { id: string; name: string }[];
+  business: { id: string; name: string } | null;
+  permissions: string[];
+  mfaRequired: boolean;
+}

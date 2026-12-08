@@ -25,3 +25,13 @@ export const valkey = () => ({
 });
 
 export const port = (fallback: number) => Number(env.PORT ?? fallback);
+
+export const appUrl = () => process.env.APP_URL ?? 'http://localhost:5173';
+
+export const mail = () => ({
+  host: env.SMTP_HOST || undefined,
+  port: Number(env.SMTP_PORT || 587),
+  user: env.SMTP_USER || undefined,
+  password: env.SMTP_PASSWORD_FILE ? readFileSync(env.SMTP_PASSWORD_FILE, 'utf8').trim() : env.SMTP_PASSWORD,
+  from: env.MAIL_FROM || 'ERP <no-reply@localhost>',
+});

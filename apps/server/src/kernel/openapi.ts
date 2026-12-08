@@ -7,7 +7,15 @@ const schema = (s: z.ZodType, io: 'input' | 'output') => {
   return rest as { properties?: Record<string, unknown>; required?: string[] };
 };
 
-export function openApi(actions: Action[]) {
+/** A hand-written route, listed in the spec beside the actions. */
+export interface PlainRoute {
+  method: 'GET' | 'POST';
+  path: string;
+  title: string;
+  input?: z.ZodType;
+}
+
+export function openApi(actions: Action[], plain: PlainRoute[] = []) {
   const paths: Record<string, Record<string, unknown>> = {};
   for (const a of actions) {
     const input = schema(a.input, 'input');
@@ -35,6 +43,21 @@ export function openApi(actions: Action[]) {
         '200': { description: 'OK', content: { 'application/json': { schema: schema(a.output, 'output') } } },
         default: { description: 'Problem details', content: { 'application/problem+json': {} } },
       },
+    };
+  }
+  for (const r of plain) {
+    (paths[r.path] ??= {})[r.method.toLowerCase()] = {
+      summary: r.title,
+      tags: ['account'],
+      ...(r.input
+        ? {
+            requestBody: {
+              required: true,
+              content: { 'application/json': { schema: schema(r.input, 'input') } },
+            },
+          }
+        : {}),
+      responses: { '200': { description: 'OK' }, default: { description: 'Problem details' } },
     };
   }
   return { openapi: '3.1.0', info: { title: 'ERP API', version: '1' }, paths };

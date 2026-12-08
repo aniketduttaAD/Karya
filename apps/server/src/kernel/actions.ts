@@ -12,6 +12,10 @@ export interface Context {
   actorType: 'user' | 'ai_chat' | 'mcp' | 'api_key' | 'automation' | 'platform_admin' | 'system';
   permissions: ReadonlySet<string>;
   requestId: string;
+  /** Every permission that exists, filled in by the HTTP layer from the registry. */
+  catalogue?: readonly string[] | undefined;
+  /** Applies field policies to an output. */
+  redact?: <T>(resource: string, value: T) => T;
 }
 
 export interface HandlerContext extends Context {
@@ -19,6 +23,9 @@ export interface HandlerContext extends Context {
   /** Names the record this change touched, for the audit entry. */
   record(recordType: string, recordId?: string, changes?: unknown): void;
   emit(topic: string, payload: unknown): void;
+  /** Runs once the change is committed, for example to clear a cache. */
+  afterCommit(work: () => Promise<unknown>): void;
+  catalogue: readonly string[];
 }
 
 export interface Action<I extends z.ZodType = z.ZodType, O extends z.ZodType = z.ZodType> {
@@ -76,7 +83,9 @@ export async function runAction<I extends z.ZodType, O extends z.ZodType>(
     throw new Problem(400, 'request/idempotency-key-required', 'Send an Idempotency-Key header');
   }
 
-  return unitOfWork(pool, ctx, async (tx) => {
+  const later: (() => Promise<unknown>)[] = [];
+  const result = await unitOfWork(pool, ctx, async (tx) => {
+    later.length = 0;
     const key = action.idempotent ? idempotencyKey : undefined;
     if (key) {
       const hash = sha256(canonical(parsed.data));
@@ -110,6 +119,8 @@ export async function runAction<I extends z.ZodType, O extends z.ZodType>(
         tx,
         record: (recordType, recordId, changes) => (recorded = { recordType, recordId, changes }),
         emit: (topic, payload) => events.push({ topic, payload }),
+        afterCommit: (work) => later.push(work),
+        catalogue: ctx.catalogue ?? [],
       }),
     );
 
@@ -140,4 +151,6 @@ export async function runAction<I extends z.ZodType, O extends z.ZodType>(
     }
     return output;
   });
+  for (const work of later) await work();
+  return result;
 }

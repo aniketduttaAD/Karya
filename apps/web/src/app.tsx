@@ -1,0 +1,186 @@
+import type { Me } from '@erp/contracts';
+import { api, ApiError, authClient, Button, Field, Form, Loaded, post, SignIn, text, unwrap } from '@erp/ui';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { createRootRoute, createRoute, createRouter, Link, Outlet } from '@tanstack/react-router';
+import { createContext, useContext } from 'react';
+import { ActivityPage } from './activity.js';
+import { PeoplePage } from './people.js';
+import { RolesPage } from './roles.js';
+import { SecurityPage } from './security.js';
+
+const MeContext = createContext<Me | null>(null);
+const useMe = () => useContext(MeContext)!;
+const signOut = async () => {
+  await authClient.signOut();
+  location.assign('/');
+};
+
+function ResetPassword() {
+  const token = new URLSearchParams(location.search).get('token') ?? '';
+  return (
+    <section className="mx-auto max-w-sm space-y-4 p-6">
+      <h1 className="text-xl font-semibold">Choose a new password</h1>
+      <Form
+        submit="Save password"
+        action={async (data) => {
+          await unwrap(authClient.resetPassword({ newPassword: text(data, 'password'), token }));
+          location.assign('/');
+        }}
+      >
+        <Field
+          label="New password"
+          name="password"
+          type="password"
+          minLength={10}
+          autoComplete="new-password"
+        />
+      </Form>
+    </section>
+  );
+}
+
+function Join() {
+  return (
+    <section className="mx-auto max-w-sm space-y-4 p-6">
+      <h1 className="text-xl font-semibold">Join a business</h1>
+      <Form
+        submit="Accept invitation"
+        action={async () => {
+          await post('/invitations/accept', { token: location.hash.slice(1) });
+          location.assign('/');
+        }}
+      >
+        <p>You were invited. Accepting adds the business to your account.</p>
+      </Form>
+    </section>
+  );
+}
+
+function FirstRun() {
+  const client = useQueryClient();
+  return (
+    <section className="mx-auto max-w-sm space-y-4 p-6">
+      <h1 className="text-xl font-semibold">Set up your business</h1>
+      <Form
+        submit="Create business"
+        action={async (data) => {
+          await post('/tenants', {
+            name: text(data, 'name'),
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          });
+          await client.invalidateQueries();
+        }}
+      >
+        <Field label="Business name" name="name" minLength={2} maxLength={80} />
+      </Form>
+      <Button onClick={() => void signOut()}>Sign out</Button>
+    </section>
+  );
+}
+
+function Shell({ me }: { me: Me }) {
+  const can = (p: string) => me.permissions.includes(p);
+  const item = (to: string, label: string) => (
+    <Link to={to} className="text-sm text-accent underline" activeProps={{ 'aria-current': 'page' }}>
+      {label}
+    </Link>
+  );
+  return (
+    <>
+      <header className="flex flex-wrap items-center gap-6 border-b border-line bg-surface px-6 py-3">
+        <strong>ERP</strong>
+        <nav aria-label="Main" className="flex gap-4">
+          {can('platform.activity.read') && item('/', 'Activity')}
+          {can('identity.member.read') && item('/people', 'People')}
+          {can('identity.role.read') && item('/roles', 'Roles')}
+          {item('/security', 'Security')}
+          <a href="/docs/" className="text-sm text-accent underline">
+            API reference
+          </a>
+        </nav>
+        <label className="ml-auto text-sm text-muted">
+          Business{' '}
+          <select
+            className="rounded border border-line bg-surface px-2 py-1 text-ink"
+            value={me.business?.id ?? ''}
+            onChange={async (e) => {
+              await post('/me/tenant', { tenantId: e.target.value });
+              location.assign('/');
+            }}
+          >
+            {!me.business && <option value="">Choose…</option>}
+            {me.businesses.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className="text-sm underline" onClick={() => void signOut()}>
+          Sign out
+        </button>
+      </header>
+      <main className="mx-auto max-w-4xl space-y-4 p-6">
+        {me.mfaRequired && (
+          <p role="status" className="rounded border border-line bg-surface p-3">
+            You can look but not change anything until you turn on two-step sign-in.{' '}
+            {item('/security', 'Turn it on')}
+          </p>
+        )}
+        <Outlet />
+      </main>
+    </>
+  );
+}
+
+/** Decides what a visitor may see before any page renders. The URL stays as it was. */
+function Gate() {
+  const client = useQueryClient();
+  const me = useQuery({
+    queryKey: ['me'],
+    queryFn: () => api<Me>('/me'),
+    retry: false,
+    enabled: location.pathname !== '/reset',
+  });
+  if (location.pathname === '/reset') return <ResetPassword />;
+  if (me.error instanceof ApiError && me.error.status === 401) {
+    return <SignIn allowSignUp onDone={() => client.invalidateQueries()} />;
+  }
+  return (
+    <Loaded query={me}>
+      {(data) =>
+        location.pathname === '/invite' ? (
+          <Join />
+        ) : !data.businesses.length ? (
+          <FirstRun />
+        ) : (
+          <MeContext.Provider value={data}>
+            <Shell me={data} />
+          </MeContext.Provider>
+        )
+      }
+    </Loaded>
+  );
+}
+
+const root = createRootRoute({
+  component: () => (
+    <div className="min-h-screen bg-canvas text-ink">
+      <Gate />
+    </div>
+  ),
+});
+const page = (path: string, component: () => React.ReactNode) =>
+  createRoute({ getParentRoute: () => root, path, component });
+
+export const router = createRouter({
+  routeTree: root.addChildren([
+    page('/', () => <ActivityPage />),
+    page('/people', () => <PeoplePage permissions={useMe().permissions} />),
+    page('/roles', () => <RolesPage permissions={useMe().permissions} />),
+    page('/security', () => <SecurityPage twoFactor={useMe().user.twoFactor} />),
+    // these two are drawn by the gate
+    page('/invite', () => null),
+    page('/reset', () => null),
+  ]),
+});

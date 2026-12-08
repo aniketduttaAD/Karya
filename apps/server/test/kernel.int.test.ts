@@ -3,11 +3,13 @@ import { Queue, Worker } from 'bullmq';
 import { Client, Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runAction, type Context } from '../src/kernel/actions.js';
+import { readiness } from '../src/kernel/health.js';
 import { runJob, type JobData } from '../src/kernel/jobs.js';
 import { migrate } from '../src/kernel/migrate.js';
 import { relayOutbox } from '../src/kernel/outbox.js';
 import { unitOfWork } from '../src/kernel/uow.js';
-import { createPing, listActivity } from '../src/modules/platform/actions.js';
+import { listActivity } from '../src/modules/platform/public.js';
+import { createPing } from './fixtures/ping.js';
 
 // Needs a PostgreSQL made by deploy/postgres and a Valkey. See README "Run the tests".
 const env = process.env;
@@ -42,6 +44,15 @@ describe.skipIf(!env.TEST_DB_PORT)('kernel against real services', () => {
   afterAll(async () => {
     await pool?.end();
     await owner?.end();
+  });
+
+  it('is ready only when the database and Valkey both answer', async () => {
+    const up = readiness(pool, valkey);
+    const down = readiness(pool, { ...valkey, port: 1 });
+    await expect(up()).resolves.toBeDefined();
+    await expect(down()).rejects.toThrow();
+    up.close();
+    down.close();
   });
 
   it('writes audit and outbox, chains hashes, and hides both from another tenant', async () => {

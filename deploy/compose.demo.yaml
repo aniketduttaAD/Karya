@@ -1,12 +1,20 @@
-# Local trial only. DEMO_TENANT_ID turns sign-in off, the app is plain HTTP, and ports are high so rootless Podman can bind them.
+# Local trial only: plain HTTP, mail goes to Mailpit, and ports are high so rootless Podman can bind them.
+# Start with --profile dev so Mailpit runs.
+x-demo: &demo
+  APP_URL: http://app.localhost:8080
+  ADMIN_URL: http://admin.localhost:8080
+  SMTP_HOST: mailpit
+  SMTP_PORT: "1025"
+  SMTP_USER: ""
+
 services:
   caddy:
     ports: !override ["127.0.0.1:8080:80", "127.0.0.1:8443:443"]
     environment:
       SITE_SCHEME: "http://"
-  migrate:
-    environment:
-      DEMO_TENANT_ID: 00000000-0000-0000-0000-00000000d3e0
   api:
-    environment:
-      DEMO_TENANT_ID: 00000000-0000-0000-0000-00000000d3e0
+    environment: *demo
+  admin-api:
+    environment: *demo
+  worker:
+    environment: *demo

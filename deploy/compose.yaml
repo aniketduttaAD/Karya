@@ -123,7 +123,11 @@ services:
       <<: *server-env
       PORT: "3002"
       DB_ADMIN_PASSWORD_FILE: /run/secrets/db_admin_password
-    secrets: [db_admin_password, valkey_password, s3_config, app_key, smtp_password]
+      DB_AUTH_PASSWORD_FILE: /run/secrets/db_auth_password
+    secrets: [db_admin_password, db_auth_password, valkey_password, s3_config, app_key, smtp_password]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
     networks: [backend, egress]
     depends_on: *after-migrate
 

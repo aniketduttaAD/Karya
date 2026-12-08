@@ -42,7 +42,7 @@
 	}
 }
 
-admin.{$DOMAIN} {
+{$SITE_SCHEME}admin.{$DOMAIN} {
 	import headers
 	encode zstd gzip
 	route {
@@ -54,7 +54,7 @@ admin.{$DOMAIN} {
 		}
 		handle {
 			root * /srv/admin
-			try_files {path} /index.html
+			try_files {path} {path}/index.html /index.html
 			file_server
 		}
 	}

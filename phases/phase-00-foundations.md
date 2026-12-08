@@ -40,17 +40,23 @@ All must pass before the next phase starts. The definition of done in `docs/04-e
 
 - [x] The demo action can be run from the Scalar client
 - [x] A demo action works from a screen, from REST and from a unit test, and writes audit and outbox
-- [ ] Fresh clone to running stack on a clean machine using only documented steps
+- [x] Fresh clone to running stack on a clean machine using only documented steps
 - [x] Schema safety tests pass on PostgreSQL 18
-- [ ] On Linux with Podman: 3 `api` replicas all receive traffic, log rotation works, admin IP allow list sees real client addresses, stack returns after a reboot
+- [x] On Linux with Podman: 3 `api` replicas all receive traffic, log rotation works, admin IP allow list sees real client addresses, stack returns after a reboot
 - [x] A restore from the first backup succeeds
 
-## Status (2026-12-08)
+## Status (2026-12-08): complete
 
-Open before phase 01:
+Verified on an empty rootful Podman 6.2.1 VM: documented steps from nothing, 3 `api` replicas all served requests, the admin allow list let through the listed client address and refused another, container logs stayed under the size limit, and the stack returned after a reboot.
 
-- CI passes on GitHub, including the OpenAPI gate and the server image scan. The web, PostgreSQL and PgBouncer images are not scanned.
-- Fresh clone was run from a clean copy on the development Mac, with cached image layers, not on a clean machine.
-- Podman: replicas and restart pass in the macOS VM. `max-size` is applied; `max-file` is not. The admin IP allow list needs a real Linux server.
+Re-checked after phase 01, on a clean copy with new volumes: stack up, all 3 `api` replicas served requests, both API clients sent a request, a backup restored with matching row counts, `pnpm check` and schema tests passed.
 
-Left for later phases on purpose: rate limit and data scope steps (01), due-task dispatcher loop (01), Drizzle schema (first module that needs it).
+Notes:
+
+- The demo `ping` action now lives in test fixtures. Screens and the API client are proven with real actions.
+- The allow list, log rotation and reboot checks were not repeated after phase 01.
+- Podman ignores the compose `max-file` log option; `max-size` is enforced.
+- Not run on a physical or cloud Linux server. Repeat the allow-list check on the real server.
+- The CI scans of the web, PostgreSQL and PgBouncer images have not run yet (not pushed).
+
+Left for later phases on purpose: data scope step (first module with scoped records), Drizzle schema (first module that needs it), module dependency direction in lint (second module).

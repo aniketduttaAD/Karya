@@ -22,9 +22,9 @@ Nothing in the stack is a mail server. Model providers, SMTP, gateways and gover
 - `podman compose` only forwards to a Compose program. Install the Docker Compose v2 binary as that program (no Docker Engine needed). Do not use `podman-compose`: the stack relies on `service_completed_successfully` and replicas.
 - Production runs rootful Podman: ports 80 and 443 bind directly and Caddy sees real client addresses, which `ADMIN_ALLOW_IPS` needs. Rootless is fine for local development (publish high ports).
 - Server setup: `sudo systemctl enable --now podman.socket podman-restart.service`. Run the `podman` commands below with `sudo`.
+- Check `ADMIN_ALLOW_IPS` from outside the server. A client on another Podman network on the same host appears as the gateway address.
 - Image names are fully qualified (`docker.io/...`). `compose.yaml` and `Dockerfile` keep their names.
 - On macOS: `podman machine init` then `podman machine start`.
-- Not yet run on Podman. Phase 00 exit checks prove it.
 
 ## First install
 
