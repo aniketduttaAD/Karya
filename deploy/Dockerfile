@@ -11,6 +11,9 @@ RUN pnpm --filter @erp/server deploy --prod --legacy /out/server
 
 FROM docker.io/library/node:26-bookworm-slim AS server
 ENV NODE_ENV=production
+# security fixes newer than the base image; npm is not needed at runtime and bundles its own libraries
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /app
 COPY --from=build --chown=node:node /out/server .
 USER node
