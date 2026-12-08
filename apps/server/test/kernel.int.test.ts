@@ -38,7 +38,7 @@ describe.skipIf(!env.TEST_DB_PORT)('kernel against real services', () => {
   beforeAll(async () => {
     owner = new Client({ ...base, user: 'erp_owner' });
     await owner.connect();
-    await migrate(owner, new URL('../migrations/', import.meta.url));
+    await migrate(owner, new URL('../../../packages/db/migrations/', import.meta.url));
     pool = new Pool({ ...base, user: 'erp_app' });
   });
   afterAll(async () => {

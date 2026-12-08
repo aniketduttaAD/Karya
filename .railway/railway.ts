@@ -3,7 +3,7 @@
 import { defineRailway, github, image, preserve, project, service, volume } from 'railway/iac';
 
 const source = (rootDirectory?: string) =>
-  github('aniketduttaAD/Karya---An-ERPnext-drop-in-replacement', {
+  github('aniketduttaAD/Karya', {
     branch: 'main',
     checkSuites: true, // deploy only after CI passes
     ...(rootDirectory ? { rootDirectory } : {}),

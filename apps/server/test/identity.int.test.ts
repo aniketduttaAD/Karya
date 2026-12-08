@@ -36,7 +36,7 @@ describe.skipIf(!env.TEST_DB_PORT)('sign-up, tenants and roles', () => {
   beforeAll(async () => {
     owner = new Client({ ...base, user: 'erp_owner' });
     await owner.connect();
-    await migrate(owner, new URL('../migrations/', import.meta.url));
+    await migrate(owner, new URL('../../../packages/db/migrations/', import.meta.url));
     appPool = new Pool({ ...base, user: 'erp_app' });
     authPool = new Pool({ ...base, user: 'erp_auth' });
     redis = new Redis({ port: Number(env.TEST_VALKEY_PORT), password: env.TEST_DB_PASSWORD! });
