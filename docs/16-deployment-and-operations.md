@@ -47,11 +47,13 @@ Then set the secrets (see below), give `web`, `admin-web` and `mailpit` a domain
 | `MP_UI_AUTH` | `mailpit` | `name:password` |
 | `ALLOW_IPS` | `admin-web` | space separated addresses or ranges; `0.0.0.0/0 ::/0` allows all |
 
+Deploy on push needs the Railway GitHub app on the repository owner's account: install it (dashboard, any service, Settings, Source, connect the repository), then run `railway config apply` so Railway waits for CI. Without it, a push does not deploy.
+
 Database passwords are read only when the volume is first created. Changing one later means changing the role in the database too. Keep an offline copy of `APP_KEY`.
 
 ## First super admin
 
-Sign up in the app, turn on two-step sign-in, then:
+Sign up in the app and turn on two-step sign-in. Register an SSH key with Railway once (`railway ssh keys add`), then:
 
 ```bash
 railway ssh --service admin-api -- node dist/main.admin.js create-superadmin you@example.com

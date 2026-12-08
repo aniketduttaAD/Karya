@@ -18,3 +18,4 @@ Read `docs/03-repository-structure.md` and `docs/04-engineering-standards.md` be
 - Every screen has loading, empty, error and no-permission states.
 - Every posting rule has an example test and a property test.
 - Run `pnpm check` (types, lint, boundaries, tests) before saying a task is done.
+- Do not run Podman, Docker or other containers on the developer's machine. Database tests run in CI; manual testing happens on Railway.
