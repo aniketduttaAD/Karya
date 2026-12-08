@@ -1,3 +1,10 @@
+-- 001 sketched these tables before anything used them. Replaced here; stops if any holds a row.
+do $$ begin
+  if exists (select 1 from ai_policy) or exists (select 1 from ai_conversation) or exists (select 1 from ai_action_request)
+  then raise exception 'AI tables are not empty'; end if;
+end $$;
+drop table ai_action_request, ai_message, ai_conversation, ai_policy;
+
 -- Platform columns are written by staff, tenant_ columns by the business. AI needs both to say yes.
 create table ai_policy (
   tenant_id uuid primary key references tenant,
