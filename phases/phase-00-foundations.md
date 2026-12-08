@@ -31,8 +31,8 @@
 ## Wiring
 
 - [x] Put the files from `deploy/` in place; `setup.sh` then `podman compose up` brings everything up
-- [ ] CI: fail on any action or route missing from the OpenAPI spec
-- [ ] CI: check, test against real PostgreSQL and Valkey, build images, scan
+- [x] CI: fail on any action or route missing from the OpenAPI spec
+- [x] CI: check, test against real PostgreSQL and Valkey, build images, scan
 
 ## Exit checks
 
@@ -49,7 +49,7 @@ All must pass before the next phase starts. The definition of done in `docs/04-e
 
 Open before phase 01:
 
-- CI workflow is written but has never run (no remote repository yet). The same applies to its OpenAPI gate and image scan.
+- CI passes on GitHub, including the OpenAPI gate and the server image scan. The web, PostgreSQL and PgBouncer images are not scanned.
 - Fresh clone was run from a clean copy on the development Mac, with cached image layers, not on a clean machine.
 - Podman: replicas and restart pass in the macOS VM. `max-size` is applied; `max-file` is not. The admin IP allow list needs a real Linux server.
 
