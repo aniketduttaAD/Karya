@@ -21,6 +21,7 @@ export type ChatEvent =
   | { type: 'text'; text: string }
   | { type: 'tool'; name: string }
   | { type: 'approval'; id: string; preview: Preview }
+  | { type: 'records'; title: string; rows: Record<string, unknown>[] }
   | { type: 'error'; message: string }
   | { type: 'done' };
 export interface Preview {

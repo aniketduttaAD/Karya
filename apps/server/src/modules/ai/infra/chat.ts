@@ -152,6 +152,10 @@ export async function chat(turn: Turn): Promise<AsyncGenerator<ChatEvent>> {
           const out = part.output as { status?: string; id?: string; preview?: never };
           if (out.status === 'waiting_for_approval')
             yield { type: 'approval', id: out.id!, preview: out.preview! };
+          // shown from our own result, so the figures on screen never pass through the model
+          const rows = (part.output as { data?: { items?: Record<string, unknown>[] } }).data?.items;
+          const action = turn.actions.find((a) => toolName(a.name) === part.toolName);
+          if (action && rows?.length) yield { type: 'records', title: action.title, rows: rows.slice(0, 20) };
         } else if (part.type === 'finish-step') {
           tokens += (part.usage.inputTokens ?? 0) + (part.usage.outputTokens ?? 0);
         } else if (part.type === 'error') {

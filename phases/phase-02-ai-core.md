@@ -6,39 +6,42 @@
 
 ## Database
 
-- [ ] ai_policy, ai_conversation, ai_message, ai_action_request, ai_usage, embeddings
+- [x] ai_policy, ai_conversation, ai_message, ai_action_request, ai_usage, embeddings
 
 ## Backend (`apps/server`)
 
-- [ ] Tool catalogue generated from the registry with group routing and `find_tools`
-- [ ] Policy gate (role ∩ platform ∩ tenant ∩ scopes ∩ risk)
-- [ ] Chat orchestrator with streaming, step limit, provider interface
-- [ ] Approval flow with preview, version and input hash
-- [ ] MCP server with OAuth, token bound to one tenant
-- [ ] Usage meter, daily caps, kill switch
-- [ ] Evaluation harness with isolation and injection fixtures
+- [x] Tool catalogue generated from the registry with group routing and `find_tools`
+- [x] Policy gate (role ∩ platform ∩ tenant ∩ scopes ∩ risk)
+- [x] Chat orchestrator with streaming, step limit, provider interface
+- [x] Approval flow with preview, version and input hash
+- [x] MCP server with OAuth, token bound to one tenant
+- [x] Usage meter, daily caps, kill switch
+- [x] Evaluation harness with isolation and injection fixtures
 
 ## Frontend (`apps/web`; admin screens in `apps/admin`)
 
-- [ ] Assistant panel, approval cards, record cards
-- [ ] Settings → AI: connected apps, scopes, usage
-- [ ] Admin → AI policy per tenant
+- [x] Assistant panel, approval cards, record cards
+- [x] Settings → AI: connected apps, scopes, usage
+- [x] Admin → AI policy per tenant
 
 ## AI
 
-- [ ] First tools: list and invite users (draft), read activity, search help
+- [x] First tools: list and invite users (draft), read activity, search help
 
 ## Wiring
 
-- [ ] `/mcp` and `/api/chat` routed to the `ai` service
-- [ ] AI calls go through the same action bus, with actor type `ai_chat` or `mcp`
+- [x] `/mcp` and `/api/chat` routed to the `ai` service
+- [x] AI calls go through the same action bus, with actor type `ai_chat` or `mcp`
 
 ## Exit checks
 
 All must pass before the next phase starts. The definition of done in `docs/04-engineering-standards.md` applies to every item above.
 
 - [ ] Claude connects over MCP and can only see the chosen business
-- [ ] A read-only role cannot make the assistant change anything
-- [ ] Commit action cannot run without a person approving inside the ERP
-- [ ] Turning AI off for a tenant stops chat and rejects tokens immediately
+- [x] A read-only role cannot make the assistant change anything
+- [x] Commit action cannot run without a person approving inside the ERP
+- [x] Turning AI off for a tenant stops chat and rejects tokens immediately
 - [ ] Isolation and injection evaluations pass 100%
+
+Open: connect a real Claude client on the deployed app, and run the evaluations against the real Gemini model. Both are
+covered in CI only with a scripted client and a scripted model. Decisions and omissions: `docs/adr/0003-phase-02-ai.md`.

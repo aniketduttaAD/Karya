@@ -71,7 +71,51 @@ async function ask(body: object, on: (event: ChatEvent) => void) {
   }
 }
 
+interface Records {
+  title: string;
+  rows: Record<string, unknown>[];
+}
+
+const shownAs = (value: unknown): string =>
+  Array.isArray(value)
+    ? value.map(shownAs).join(', ')
+    : value && typeof value === 'object'
+      ? String((value as { name?: unknown }).name ?? JSON.stringify(value))
+      : String(value ?? '');
+
+export function RecordCard({ title, rows }: Records) {
+  const columns = Object.keys(rows[0] ?? {}).filter((k) => !/(^id|Id)$/.test(k) && k !== 'changes');
+  return (
+    <div className="overflow-x-auto rounded border border-line bg-surface p-3">
+      <table className="text-sm">
+        <caption className="text-left font-semibold">{title}</caption>
+        <thead>
+          <tr>
+            {columns.map((c) => (
+              <th key={c} scope="col" className="pr-4 text-left text-muted">
+                {c}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i}>
+              {columns.map((c) => (
+                <td key={c} className="pr-4">
+                  {shownAs(row[c])}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 interface Said {
+  records?: Records[];
   from: 'You' | 'Assistant';
   text: string;
   cards: Waiting[];
@@ -105,6 +149,9 @@ export function AssistantPanel() {
           <div key={i}>
             <strong className="text-sm">{said.from}</strong>
             <p className="whitespace-pre-wrap">{said.text || '…'}</p>
+            {said.records?.map((r, n) => (
+              <RecordCard key={n} {...r} />
+            ))}
             {said.cards.map((card) => (
               <ApprovalCard key={card.id} {...card} />
             ))}
@@ -124,6 +171,7 @@ export function AssistantPanel() {
             await ask({ message, conversationId, page: location.pathname }, (event) => {
               if (event.type === 'start') setConversationId(event.conversationId);
               if (event.type === 'text') reply((s) => ({ ...s, text: s.text + event.text }));
+              if (event.type === 'records') reply((s) => ({ ...s, records: [...(s.records ?? []), event] }));
               if (event.type === 'approval') reply((s) => ({ ...s, cards: [...s.cards, event] }));
               if (event.type === 'error') reply((s) => ({ ...s, text: event.message }));
             });

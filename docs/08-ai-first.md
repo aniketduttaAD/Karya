@@ -45,7 +45,7 @@ flowchart LR
 
 ## Chat
 
-- AI SDK 7 with streaming, a step limit per turn, abort, and tool approval.
+- Google Gemini through AI SDK 7, with streaming, a step limit per turn, abort, and tool approval.
 - System prompt contains: product rules, user's name and role, company, currency, date and time zone, current page and selected record. No other tenant data.
 - Replies render as real components: table, chart, record card, draft preview, approval card.
 - Conversations are stored per user under row security, deletable, with retention set by the tenant.

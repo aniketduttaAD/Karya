@@ -14,9 +14,10 @@ The product runs on **Railway**, deployed from **GitHub**. Nothing needs to run 
 
 | Service | Public | Data | Job |
 | --- | --- | --- | --- |
-| `web` | yes | | App files, proxies `/api` to `api` |
+| `web` | yes | | App files, proxies `/api` and `/.well-known` to `api`, `/api/chat` and `/mcp` to `ai` |
 | `admin-web` | yes, address allow list | | Admin files, proxies `/api` to `admin-api` |
 | `api`, `admin-api` | no | | HTTP API |
+| `ai` | no | | Assistant chat and the MCP server |
 | `worker` | no | | All queues |
 | `scheduler` | no | | Migrations, outbox relay, due tasks |
 | `postgres` | no | volume | PostgreSQL 18 with pgvector, built from `deploy/postgres` |
@@ -44,6 +45,7 @@ Then set the secrets (see below), give `web`, `admin-web` and `mailpit` a domain
 | `POSTGRES_PASSWORD`, `DB_OWNER_PASSWORD`, `DB_APP_PASSWORD`, `DB_AUTH_PASSWORD`, `DB_ADMIN_PASSWORD` | `postgres` | random hex |
 | `VALKEY_PASSWORD` | `valkey` | random hex |
 | `APP_KEY` | `api` | random hex, 32 bytes or more |
+| `GEMINI_API_KEY` | `ai` | key from Google AI Studio; without it chat says it is not set up |
 | `MP_UI_AUTH` | `mailpit` | `name:password` |
 | `ALLOW_IPS` | `admin-web` | space separated addresses or ranges; `0.0.0.0/0 ::/0` allows all |
 
