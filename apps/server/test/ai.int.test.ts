@@ -98,7 +98,15 @@ describe.skipIf(!env.TEST_DB_PORT)('assistant', () => {
 
   const ask = async (b: Awaited<ReturnType<typeof business>>, model: MockLanguageModelV4, ctx = b.ctx) => {
     const events: ChatEvent[] = [];
-    const turn = { pool, actions: b.actions, model, ctx, message: 'go', who: { name: 'A', business: 'B' } };
+    const turn = {
+      pool,
+      actions: b.actions,
+      model,
+      ctx,
+      message: 'go',
+      page: '/people',
+      who: { name: 'A', business: 'B' },
+    };
     for await (const event of await chat(turn)) events.push(event);
     return events;
   };
