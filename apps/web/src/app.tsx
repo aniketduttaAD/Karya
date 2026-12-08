@@ -56,8 +56,8 @@ function Join() {
   );
 }
 
-function FirstRun() {
-  const client = useQueryClient();
+/** Creating switches to the new business, so everything reloads. */
+function NewBusiness() {
   return (
     <section className="mx-auto max-w-sm space-y-4 p-6">
       <h1 className="text-xl font-semibold">Set up your business</h1>
@@ -68,12 +68,11 @@ function FirstRun() {
             name: text(data, 'name'),
             timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           });
-          await client.invalidateQueries();
+          location.assign('/');
         }}
       >
         <Field label="Business name" name="name" minLength={2} maxLength={80} />
       </Form>
-      <Button onClick={() => void signOut()}>Sign out</Button>
     </section>
   );
 }
@@ -116,6 +115,7 @@ function Shell({ me }: { me: Me }) {
             ))}
           </select>
         </label>
+        {item('/new-business', 'New business')}
         <button type="button" className="text-sm underline" onClick={() => void signOut()}>
           Sign out
         </button>
@@ -152,7 +152,12 @@ function Gate() {
         location.pathname === '/invite' ? (
           <Join />
         ) : !data.businesses.length ? (
-          <FirstRun />
+          <>
+            <NewBusiness />
+            <p className="text-center">
+              <Button onClick={() => void signOut()}>Sign out</Button>
+            </p>
+          </>
         ) : (
           <MeContext.Provider value={data}>
             <Shell me={data} />
@@ -179,6 +184,7 @@ export const router = createRouter({
     page('/people', () => <PeoplePage permissions={useMe().permissions} />),
     page('/roles', () => <RolesPage permissions={useMe().permissions} />),
     page('/security', () => <SecurityPage twoFactor={useMe().user.twoFactor} />),
+    page('/new-business', () => <NewBusiness />),
     // these two are drawn by the gate
     page('/invite', () => null),
     page('/reset', () => null),
