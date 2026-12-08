@@ -222,7 +222,10 @@ describe.skipIf(!env.TEST_DB_PORT)('sign-up, tenants and roles', () => {
     await a.call('POST', '/api/v1/identity/invitations', { email: 'hidden@example.test', roleId: aRole });
     const aMember = await memberId(a, a.email);
     const b = await business();
-    const attacks: Record<string, { path?: string; body?: object }> = {
+    const attacks: Record<string, { path?: string; body?: object; ownOnly?: boolean }> = {
+      'ai.settings.get': {},
+      // names no record, so it can only ever change the caller's own business
+      'ai.settings.save': { body: { chat: true, mcp: true, maxRisk: 'read' }, ownOnly: true },
       'platform.activity.list': {},
       'identity.member.list': {},
       'identity.role.list': {},
@@ -248,8 +251,9 @@ describe.skipIf(!env.TEST_DB_PORT)('sign-up, tenants and roles', () => {
         for (const s of [aMember, aRole, a.email, a.tenantId, 'hidden@example.test']) {
           expect(JSON.stringify(response.body)).not.toContain(s);
         }
-      } else expect([action.name, response.status]).toEqual([action.name, 404]);
+      } else expect([action.name, response.status]).toEqual([action.name, attack.ownOnly ? 200 : 404]);
     }
+    expect((await a.call('GET', '/api/v1/ai/settings')).body.chat).toBe(false);
   });
 
   it('dispatches a due task exactly once and verifies the chain', async () => {
