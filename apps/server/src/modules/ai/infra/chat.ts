@@ -6,7 +6,7 @@ import { runAction, type Action, type Context } from '../../../kernel/actions.js
 import { Problem } from '../../../kernel/errors.js';
 import { unitOfWork } from '../../../kernel/uow.js';
 import { searchHelp } from '../domain/help.js';
-import { allowed, toolName, type AiPolicy } from '../domain/policy.js';
+import { allowed, firstGroups, toolName, type AiPolicy } from '../domain/policy.js';
 import { requestApproval } from './approvals.js';
 import { addUsage, loadPolicy, tokensToday } from './store.js';
 
@@ -50,10 +50,10 @@ export async function callTool(pool: Pool, action: Action, input: unknown, ctx: 
 function tools(turn: Turn, policy: AiPolicy, active: Set<string>): ToolSet {
   const usable = turn.actions.filter((a) => allowed(a, policy, turn.ctx.permissions));
   const set: ToolSet = {};
-  const first = turn.page?.split('/')[1] === 'activity' || turn.page === '/' ? 'platform' : 'identity';
+  const first = firstGroups(turn.page);
   for (const action of usable) {
     const name = toolName(action.name);
-    if (action.ai.group === first) active.add(name);
+    if (first.includes(action.ai.group)) active.add(name);
     set[name] = tool({
       description: `${action.title}. ${action.description}`,
       inputSchema: action.input as z.ZodType,

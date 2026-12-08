@@ -64,3 +64,11 @@ export const allowed = (
   (!scopes || scopes.has(`erp:${action.risk === 'read' ? 'read' : 'write'}`));
 
 export const toolName = (action: string) => action.replace(/[.]/g, '_');
+
+/** Tool groups offered at once on a page; the rest are found with find_tools. */
+export const firstGroups = (page = ''): string[] => {
+  const section = page.split('/')[1] ?? '';
+  if (section === 'people' || section === 'roles') return ['identity'];
+  // the start page shows activity, and is where most questions about records are asked
+  return section ? ['catalogue'] : ['platform', 'catalogue'];
+};

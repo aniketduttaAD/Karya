@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { registry } from '../src/composition/registry.js';
 import { searchHelp } from '../src/modules/ai/domain/help.js';
-import { allowed, DEFAULT_ROW, effective } from '../src/modules/ai/domain/policy.js';
+import { allowed, DEFAULT_ROW, effective, firstGroups } from '../src/modules/ai/domain/policy.js';
 
 const actions = registry({} as never).all();
 const invite = actions.find((a) => a.name === 'identity.member.invite')!;
@@ -38,4 +38,11 @@ describe('AI policy gate', () => {
   it('finds help by words', () => {
     expect(searchHelp('how do I invite someone')[0]?.title).toBe('Invite a person');
   });
+});
+
+it('offers the tools of the page first', () => {
+  for (const page of ['/parties', '/items', '/prices', '/tax', '/company'])
+    expect(firstGroups(page)).toEqual(['catalogue']);
+  expect(firstGroups('/roles')).toEqual(['identity']);
+  expect(firstGroups('/')).toContain('catalogue');
 });
