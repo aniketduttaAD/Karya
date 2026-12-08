@@ -6,20 +6,20 @@ A modular monolith: one TypeScript codebase and one server image, started as sev
 
 ```mermaid
 flowchart TB
-  B[Browser: web app, admin app, portal] --> C[Caddy: TLS, static files, routing]
+  B[Browser: web app, admin app, portal] --> C[Railway HTTPS edge, then Caddy: static files, routing]
   X[Outside AI apps via MCP] --> C
   W[Gateway and email webhooks] --> C
-  C --> API[api x3]
+  C --> API[api]
   C --> AI[ai: chat and MCP]
   C --> ADM[admin-api]
-  API --> PGB[PgBouncer] --> PG[(PostgreSQL 18)]
-  AI --> PGB
-  ADM --> PGB
+  API --> PG[(PostgreSQL 18)]
+  AI --> PG
+  ADM --> PG
   API --> V[(Valkey)]
   PG -- outbox --> REL[scheduler: relay and dispatcher] --> V
   V --> WK[workers: urgent, default, email, heavy, ledger]
-  WK --> PGB
-  WK --> S3[(SeaweedFS files)]
+  WK --> PG
+  WK --> S3[(Object storage: Railway bucket)]
   WK --> PDF[Gotenberg PDF]
   WK --> EXT[SMTP, gateways, government APIs]
   AI --> LLM[Model provider]
@@ -36,7 +36,7 @@ All from the same image.
 | `admin-api` | `main.admin.ts` | Platform admin, separate DB role and logins | One |
 | `scheduler` | `main.scheduler.ts` | Outbox relay, due-task dispatcher | One active (advisory lock) |
 | `worker` | `main.worker.ts --queues=...` | Background jobs | Replicas per queue |
-| `migrate` | `main.migrate.ts` | Applies migrations, then exits | One shot |
+| `migrate` | `main.migrate.ts` | Applies migrations before `scheduler` starts | One shot |
 
 ## Layers inside the server
 
@@ -91,15 +91,16 @@ Rules: money and stock effects are synchronous in one transaction. Everything a 
 | Contracts | Zod 4, OpenAPI 3.1 generated from it | One schema for forms, API and AI tools |
 | Database | PostgreSQL 18 | Row security, partitioning, JSONB, `uuidv7()` |
 | Data access | Drizzle, hand-written SQL for ledgers | Typed, close to SQL |
-| Pooling | PgBouncer, transaction mode | Safe with transaction-local settings |
+| Pooling | In-process pools; PgBouncer when connections run short | Safe with transaction-local settings |
 | Cache and queues | Valkey 9, BullMQ | Jobs, rate limits, cache |
-| Files | SeaweedFS (S3 API) | Maintained, self-hosted |
+| Files | S3 API: a Railway bucket | No storage server to run |
 | PDF | Gotenberg | HTML to PDF in its own container |
 | Auth | Better Auth with own permission tables | Passwords, MFA, passkeys, SSO, OAuth for MCP |
 | Web | React 19, Vite 8, TanStack Router, Query, Table | Fast single-page app with typed routes |
 | UI | Tailwind 4, shadcn/ui, React Hook Form | Owned components, consistent |
 | AI | AI SDK 7, `@modelcontextprotocol/server` 2 | Tool calling with approvals; standard MCP |
-| Proxy | Caddy 2 | Automatic TLS, small config |
+| Hosting | Railway, deployed from GitHub | No server to run; TLS at the edge |
+| Proxy | Caddy 2 | Serves the apps, proxies the API on one origin |
 | Build | pnpm 12, Turborepo | Cached monorepo builds |
 | Tests | Vitest, fast-check, Playwright, k6 | Unit, property, end to end, load |
 | Telemetry | OpenTelemetry, Grafana, Sentry, PostHog | Traces, metrics, errors, funnels |
@@ -122,6 +123,6 @@ Every cache key starts with the tenant id. Never cache a balance used to make a 
 
 Server-sent events from `api`, fed by Valkey publish/subscribe: job progress, record changed by someone else, new approval, notification. No WebSocket server needed.
 
-## Growing beyond one server
+## Growing
 
-In order, only when measurements ask: bigger server → separate database server → streaming replica for reports and failover → more app servers behind a load balancer → move files to managed object storage → partition the largest tables by tenant hash → separate analytics store. Nothing in the code assumes a single machine.
+In order, only when measurements ask: bigger Railway limits → more `api` and `worker` replicas → PgBouncer → database replica for reports and failover → partition the largest tables by tenant hash → separate analytics store. Nothing in the code assumes a single machine.

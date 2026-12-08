@@ -43,7 +43,8 @@ erp/
 │   └── config/                      tsconfig, eslint, prettier, boundaries
 ├── e2e/                             Playwright journeys
 ├── load/                            k6 scripts
-├── deploy/                          compose, Dockerfile, Caddy, scripts
+├── deploy/                          Dockerfile, Caddy, database image
+├── .railway/                        the Railway project as code
 ├── docs/                            this plan, plus decision records in docs/adr/
 ├── CLAUDE.md  turbo.json  pnpm-workspace.yaml  package.json
 ```

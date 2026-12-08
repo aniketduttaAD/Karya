@@ -61,7 +61,7 @@ flowchart LR
 - Before sending: still needed? (invoice not paid or cancelled), address not suppressed, tenant within daily limit.
 - States: queued, sending, sent, delivered, bounced, failed, blocked, cancelled. A sweeper re-queues stuck rows. A rare duplicate is possible; use the message id with providers that support it.
 - SPF, DKIM, DMARC set up for sending domains; one-click unsubscribe on non-transactional mail.
-- Amazon SES starts in a sandbox; request production access early. Use Mailpit in development.
+- Amazon SES starts in a sandbox; request production access early. Use Mailpit for testing; Railway blocks outbound SMTP below the Pro plan.
 
 ## Notifications
 

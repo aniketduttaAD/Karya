@@ -104,6 +104,7 @@ export async function serve(options: {
   });
   options.setup?.(server);
   app.enableShutdownHooks();
-  await app.listen(options.port, '0.0.0.0');
+  // '::' takes IPv4 and IPv6: Railway's private network may use either
+  await app.listen(options.port, '::');
   return app;
 }

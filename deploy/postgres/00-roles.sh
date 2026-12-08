@@ -2,12 +2,14 @@
 # Runs once, on an empty data directory.
 set -euo pipefail
 s="${SECRETS_DIR:-/run/secrets}"
+# DB_<ROLE>_PASSWORD (Railway variables) wins over the compose secret file.
+pw() { local var="DB_${1^^}_PASSWORD"; if [ -n "${!var:-}" ]; then printf %s "${!var}"; else cat "$s/db_${1}_password"; fi; }
 
 psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-postgres}" --dbname postgres \
-  -v owner="$(cat "$s/db_owner_password")" \
-  -v app="$(cat "$s/db_app_password")" \
-  -v auth="$(cat "$s/db_auth_password")" \
-  -v admin="$(cat "$s/db_admin_password")" <<'SQL'
+  -v owner="$(pw owner)" \
+  -v app="$(pw app)" \
+  -v auth="$(pw auth)" \
+  -v admin="$(pw admin)" <<'SQL'
 create role erp_owner login password :'owner' nosuperuser nocreatedb nocreaterole nobypassrls;
 create role erp_app   login password :'app'   nosuperuser nocreatedb nocreaterole nobypassrls;
 create role erp_auth  login password :'auth'  nosuperuser nocreatedb nocreaterole nobypassrls;

@@ -45,7 +45,7 @@ Written in the same transaction as the change: tenant, actor type (user, AI chat
 ## Data protection
 
 - TLS everywhere outside the host; full-disk encryption on the server.
-- Secrets in Compose secrets files, never in images or git. Tenant credentials (SMTP, gateway, government API) encrypted per row with envelope encryption and never returned to the browser.
+- Secrets in Railway service variables, never in images or git. Tenant credentials (SMTP, gateway, government API) encrypted per row with envelope encryption and never returned to the browser.
 - Uploads: size and type limits, content sniffing, malware scan (ClamAV profile), served from a separate path with `Content-Disposition`.
 - Per-tenant export, deletion workflow with a waiting period, retention rules for statutory records.
 - India: DPDP Rules main obligations apply from 13 May 2027; CERT-In requires incident reporting within 6 hours. Prepare notices, consent records and an incident runbook before launch, and have a lawyer review them.

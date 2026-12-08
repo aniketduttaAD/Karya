@@ -62,7 +62,7 @@ An ERP a business owner can run without training, where asking is as good as cli
 | Data loss / recovery | At most 5 minutes / restore within 1 hour | Monthly restore drill |
 | Accessibility | WCAG 2.2 AA | Automated and manual checks |
 
-One server cannot promise 99.9% through a hardware failure. Add a standby database server before promising it to customers.
+A single database instance cannot promise 99.9% through a hardware failure. Add a standby database before promising it to customers.
 
 ## Load assumption
 

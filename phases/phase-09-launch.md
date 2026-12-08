@@ -24,7 +24,7 @@
 
 ## Wiring
 
-- [ ] Alerts, runbooks, off-site backups, status page
+- [ ] Alerts, runbooks, off-site backups, status page, real email provider (remove `mailpit`), Railway `staging` environment, custom domain
 
 ## Exit checks
 

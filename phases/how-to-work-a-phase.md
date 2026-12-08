@@ -5,7 +5,7 @@
 3. Build one thin vertical slice end to end: migration → domain → action → screen → AI tool → test.
 4. Widen the slice until the checklist is done. Keep `main` releasable; hide unfinished work behind a flag.
 5. Run the exit checks. Record deviations in `docs/adr/`.
-6. Release to staging, use it yourself for real tasks for a few days, fix, then move on.
+6. Push to GitHub, let Railway deploy, use it yourself there for real tasks for a few days, fix, then move on.
 
 ## Coverage of requirements
 
@@ -35,4 +35,4 @@
 | Manufacturing, quality | 13 | 12 |
 | Assets, HR, payroll | 13 | 13 |
 | Automation, custom fields, migration | 13 | 14 |
-| Single Compose file, run by Podman | 16, deploy | 00 |
+| Deployed from GitHub to Railway, defined in code | 16, `.railway` | 00 |

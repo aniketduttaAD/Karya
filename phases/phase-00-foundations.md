@@ -47,6 +47,8 @@ All must pass before the next phase starts. The definition of done in `docs/04-e
 
 ## Status (2026-12-08): complete
 
+**Later the same day the deployment target changed to Railway** (`docs/adr/0002-railway.md`). The Podman and Compose items above record how this phase was proven; current deployment is `docs/16`.
+
 Verified on an empty rootful Podman 6.2.1 VM: documented steps from nothing, 3 `api` replicas all served requests, the admin allow list let through the listed client address and refused another, container logs stayed under the size limit, and the stack returned after a reboot.
 
 Re-checked after phase 01, on a clean copy with new volumes: stack up, all 3 `api` replicas served requests, both API clients sent a request, a backup restored with matching row counts, `pnpm check` and schema tests passed.

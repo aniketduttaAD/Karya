@@ -1,75 +1,84 @@
 # 16. Deployment and operations
 
-## What one `podman compose up` starts
+The product runs on **Railway**, deployed from **GitHub**. Nothing needs to run on a developer's machine.
 
-| Service | Exposed | Persistent data |
-| --- | --- | --- |
-| caddy (also serves the web and admin files) | 80, 443 | certificates |
-| api (3), ai, admin-api, scheduler | no | none |
-| worker (default, urgent, email), worker-heavy (heavy, ledger) | no | none |
-| migrate | no, exits | none |
-| postgres (with pgvector and pgBackRest), pgbouncer | no | database |
-| valkey | no | queue state |
-| seaweedfs | no | files |
-| gotenberg | no | none |
-| backup | no | local repository or off-site |
-| profile `dev`: mailpit · profile `observability`: otel-lgtm | local only | optional |
+## Release flow
 
-Nothing in the stack is a mail server. Model providers, SMTP, gateways and government APIs are outside.
+1. Push to `main` on GitHub.
+2. GitHub Actions checks, tests against PostgreSQL and Valkey, builds and scans the images.
+3. Railway deploys only after CI passes (`checkSuites`).
+4. `scheduler` runs the migrations before its new version starts. Migrations are backward compatible.
+5. Roll back from the Railway dashboard (redeploy the previous deployment). No database rollback is needed.
 
-## Container engine: Podman
+## Services (`.railway/railway.ts`)
 
-- `podman compose` only forwards to a Compose program. Install the Docker Compose v2 binary as that program (no Docker Engine needed). Do not use `podman-compose`: the stack relies on `service_completed_successfully` and replicas.
-- Production runs rootful Podman: ports 80 and 443 bind directly and Caddy sees real client addresses, which `ADMIN_ALLOW_IPS` needs. Rootless is fine for local development (publish high ports).
-- Server setup: `sudo systemctl enable --now podman.socket podman-restart.service`. Run the `podman` commands below with `sudo`.
-- Check `ADMIN_ALLOW_IPS` from outside the server. A client on another Podman network on the same host appears as the gateway address.
-- Image names are fully qualified (`docker.io/...`). `compose.yaml` and `Dockerfile` keep their names.
-- On macOS: `podman machine init` then `podman machine start`.
+| Service | Public | Data | Job |
+| --- | --- | --- | --- |
+| `web` | yes | | App files, proxies `/api` to `api` |
+| `admin-web` | yes, address allow list | | Admin files, proxies `/api` to `admin-api` |
+| `api`, `admin-api` | no | | HTTP API |
+| `worker` | no | | All queues |
+| `scheduler` | no | | Migrations, outbox relay, due tasks |
+| `postgres` | no | volume | PostgreSQL 18 with pgvector, built from `deploy/postgres` |
+| `valkey` | no | volume | Queues, cache, rate limits |
+| `mailpit` | yes, password | | Test inbox (see Email) |
+
+Added when a phase first needs them: `ai` (02), PDF rendering and file storage in a Railway bucket (05).
 
 ## First install
 
+Done once, from a checkout with the Railway CLI signed in. Nothing is built locally.
+
 ```bash
-cd deploy
-./setup.sh                         # creates secrets and .env
-nano .env                          # domain, SMTP, backup bucket, AI key
-podman compose build
-podman compose up -d
-podman compose logs -f backup      # wait for the first full backup to finish
-podman compose exec admin-api node dist/main.admin.js create-superadmin you@example.com
+railway init --name karya-erp
 ```
 
-DNS: `app.<domain>` and `admin.<domain>` point to the server. Restrict `admin` to your own addresses with `ADMIN_ALLOW_IPS`.
+```bash
+railway config apply
+```
 
-## Server
+Then set the secrets (see below), give `web`, `admin-web` and `mailpit` a domain (ports 8080, 8080, 8025), and redeploy.
 
-Starting guess for 1,000 tenants: 16 vCPU, 64 GB, NVMe with at least three times the expected data, in India if your customers are. Begin smaller and grow with measurements. PostgreSQL first tuning: `shared_buffers` about a quarter of memory, `effective_cache_size` about two thirds, then adjust from real load.
+| Variable | Service | Value |
+| --- | --- | --- |
+| `POSTGRES_PASSWORD`, `DB_OWNER_PASSWORD`, `DB_APP_PASSWORD`, `DB_AUTH_PASSWORD`, `DB_ADMIN_PASSWORD` | `postgres` | random hex |
+| `VALKEY_PASSWORD` | `valkey` | random hex |
+| `APP_KEY` | `api` | random hex, 32 bytes or more |
+| `MP_UI_AUTH` | `mailpit` | `name:password` |
+| `ALLOW_IPS` | `admin-web` | space separated addresses or ranges; `0.0.0.0/0 ::/0` allows all |
 
-## Releases
+Database passwords are read only when the volume is first created. Changing one later means changing the role in the database too. Keep an offline copy of `APP_KEY`.
 
-1. CI builds `erp-server` and `erp-web` images tagged with the commit.
-2. Deploy to staging, run smoke tests.
-3. On production: take a backup point, `podman compose pull`, `podman compose up -d`. `migrate` runs first; app services wait for it.
-4. Watch error rate and latency for 30 minutes.
-5. Roll back by setting `VERSION` to the previous tag. Migrations are backward compatible, so no database rollback is needed.
+## First super admin
 
-A single server has a few seconds of interruption during an update. Zero-downtime needs rolling restarts behind health checks or two servers.
+Sign up in the app, turn on two-step sign-in, then:
+
+```bash
+railway ssh --service admin-api -- node dist/main.admin.js create-superadmin you@example.com
+```
+
+## Email
+
+Railway blocks outbound SMTP below the Pro plan. For testing, every mail goes to `mailpit`; open its domain and sign in with `MP_UI_AUTH`. Anyone who can read that inbox can take over any account, so keep it private and never use it with real users. Before launch, send through a provider (SMTP on the Pro plan, or its HTTPS API) and delete `mailpit`.
 
 ## Backups
 
-- Continuous WAL archiving with pgBackRest to an **off-server** encrypted S3 bucket; full weekly, differential daily.
-- Files: replicate the SeaweedFS bucket off-server nightly.
-- Secrets: an offline copy. Without the encryption keys the backups are useless.
-- Monthly restore drill onto a spare machine, timed, with ledger checks. A backup never restored is a guess.
-- pgBackRest announced an end of maintenance in April 2026 and released again later in the year with new sponsors. Watch its news page; Barman is the fallback to evaluate.
+- Turn on Railway volume backups for `postgres` (dashboard, service, Backups): daily and weekly.
+- Before launch, also copy an encrypted logical dump outside Railway on a schedule, and restore it once as a drill. A backup never restored is a guess.
+- Point-in-time recovery (pgBackRest) is not set up on Railway.
 
 ## Monitoring and alerts
 
-Alert on: site down, error rate, p95 latency, database connections and disk, replication or archive lag, queue age per queue, failed jobs, email bounce rate, nightly ledger check failure, backup failure, certificate expiry, AI spend. Alerts go somewhere outside the server (email and phone).
+Alert on: site down, error rate, p95 latency, database connections and disk, queue age, failed jobs, email bounce rate, nightly ledger check failure, backup failure, AI spend. Alerts go somewhere outside Railway (email and phone).
 
 ## Runbooks to write before launch
 
-Server down · database full · restore to a point in time · leaked key rotation · tenant reports seeing wrong data (treat as security incident) · email blocked · payment webhooks failing · model provider outage · CERT-In and customer notification.
+Site down · database full · restore · leaked key rotation · tenant reports seeing wrong data (treat as security incident) · email blocked · payment webhooks failing · model provider outage · CERT-In and customer notification.
 
 ## Environments
 
-Local (compose with `dev` profile) → CI (ephemeral) → staging (copy of production settings, synthetic data only) → production. Never copy real tenant data to a laptop.
+CI (throwaway) → Railway `production`, used for testing until launch. Add a Railway `staging` environment before real customers. Never copy real tenant data to a laptop.
+
+## Self-hosting with Compose (not maintained)
+
+`deploy/compose.yaml` was proven in phase 00 and 01. It is kept as an option and is no longer exercised; CI still builds the same images.

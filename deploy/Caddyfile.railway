@@ -1,0 +1,44 @@
+# One static app plus its API, behind Railway's HTTPS edge. Used by the `web` and `admin-web` services.
+{
+	auto_https off
+	admin off
+	servers {
+		trusted_proxies static private_ranges 100.64.0.0/10 fd00::/8
+		client_ip_headers X-Real-IP X-Forwarded-For
+	}
+}
+
+:{$PORT} {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+		-Server
+	}
+	encode zstd gzip
+	request_body {
+		max_size 25MB
+	}
+
+	route {
+		respond /healthz 200
+
+		@outside not client_ip {$ALLOW_IPS}
+		respond @outside "Not allowed" 403
+
+		handle /api/* {
+			reverse_proxy {
+				dynamic a {$UPSTREAM_HOST} {$UPSTREAM_PORT}
+				# one trusted address, so a client cannot spoof its way past rate limits
+				header_up X-Forwarded-For {client_ip}
+				flush_interval -1
+			}
+		}
+		handle {
+			root * {$SITE_ROOT}
+			try_files {path} {path}/index.html /index.html
+			file_server
+		}
+	}
+}

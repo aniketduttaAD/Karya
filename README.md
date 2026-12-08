@@ -1,6 +1,6 @@
 # ERP build plan
 
-A single multi-tenant, web-based, AI-first ERP. One codebase, one database, one `podman compose up`.
+A single multi-tenant, web-based, AI-first ERP. One codebase, one database, deployed from GitHub to Railway.
 
 ## How to use this plan
 
@@ -28,16 +28,16 @@ A single multi-tenant, web-based, AI-first ERP. One codebase, one database, one 
 | `docs/13-other-modules.md` | CRM, support, projects, POS, manufacturing, assets, HR, payroll, analytics |
 | `docs/14-signup-admin-jobs-email.md` | Onboarding, platform admin, scheduled jobs, email |
 | `docs/15-testing-and-quality.md` | Test layers, accuracy proof, quality gates |
-| `docs/16-deployment-and-operations.md` | Compose, releases, backups, monitoring, incidents |
+| `docs/16-deployment-and-operations.md` | Railway, releases, backups, monitoring, incidents |
 | `phases/` | Build order: 15 phases with tasks, wiring and exit checks |
 | `schema/` | Runnable core SQL and its safety tests |
-| `deploy/` | Compose file, Dockerfile, proxy, setup and backup files |
+| `deploy/` | Dockerfile, proxy configs, database image (the Railway project is `.railway/railway.ts`) |
 
 ## Build order at a glance
 
 | Phase | Outcome |
 | --- | --- |
-| 00 | Repository, CI, compose stack, kernel skeleton |
+| 00 | Repository, CI, deployment, kernel skeleton |
 | 01 | Sign-up, tenants, roles, audit |
 | 02 | AI core: chat and MCP running on the action registry |
 | 03 | Customers, suppliers, items, prices, offers, tax engine |
@@ -80,7 +80,7 @@ Each phase builds both, one thin slice at a time: migration → backend domain a
 ## What is and is not proven
 
 - `schema/` runs and its isolation and ledger tests pass (checked on PostgreSQL 16 with a stand-in for `uuidv7`; production target is 18, so rerun `schema/run_tests.sh` there in phase 00).
-- `deploy/compose.yaml` is syntax-checked only. It cannot start until phase 00 creates the application code it builds.
+- Phases 00 and 01 are built; each phase file records what was checked.
 - Sizing, timing and performance numbers are targets and assumptions, to be measured.
 - Manufacturing, payroll, assets and projects are specified at feature level. Read the corresponding ERPNext source again before building each.
 
@@ -94,22 +94,9 @@ Each phase builds both, one thin slice at a time: migration → backend domain a
 
 ERPNext, HRMS and India Compliance are GPL v3 and Frappe CRM is AGPL v3. Reproduce behaviour in your own code. Never copy their source or doctype files into a closed product.
 
-## Run it locally
+## Deploy and test
 
-```bash
-cd deploy && ./setup.sh        # then set DOMAIN=localhost, ADMIN_ALLOW_IPS=0.0.0.0/0, PG_SHARED_BUFFERS=256MB in .env
-COMPOSE_FILE=compose.yaml:compose.demo.yaml podman compose --profile dev up -d --build
-```
-
-Open `http://app.localhost:8080/` and create an account. Emails land in Mailpit at `http://localhost:8025/`. API client: `/docs/`.
-
-For the admin site, turn on two-step sign-in for your account, then:
-
-```bash
-podman compose exec admin-api node dist/main.admin.js create-superadmin you@example.com
-```
-
-and open `http://admin.localhost:8080/`. The demo override is plain HTTP: never use it with real data.
+Push to `main`: GitHub Actions runs, then Railway deploys. Test on the Railway domains; sign-up mail lands in the `mailpit` inbox. Setup, variables and the first super admin: `docs/16-deployment-and-operations.md`.
 
 ## Run the tests
 
