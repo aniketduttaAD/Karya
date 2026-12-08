@@ -140,8 +140,20 @@ describe.skipIf(!env.TEST_DB_PORT)('an outside AI app over MCP', () => {
       code_challenge_method: 'S256',
       resource: `${url}/mcp`,
     });
-    const asked = await call(api, 'GET', `/api/auth/oauth2/authorize?${query}`);
-    const consentAt = new URL(asked.headers.location ?? asked.json().url, url);
+    const authorize = async (search: string) => {
+      const response = await call(api, 'GET', `/api/auth/oauth2/authorize?${search}`);
+      return new URL(response.headers.location ?? response.json().url, url);
+    };
+    // signed out: sent to sign in, and the same request is handed back afterwards
+    cookie = '';
+    const signIn = await authorize(query.toString());
+    expect(signIn.pathname).toBe('/connect');
+    await call(api, 'POST', '/api/auth/sign-in/email', { email, password });
+    // two businesses and none chosen on a fresh session: pick one first
+    const choose = await authorize(signIn.search.slice(1));
+    expect(choose.pathname).toBe('/connect');
+    await call(api, 'POST', '/api/v1/me/tenant', { tenantId: mine });
+    const consentAt = await authorize(choose.search.slice(1));
     expect(consentAt.pathname).toBe('/consent');
     const approved = await call(api, 'POST', '/api/auth/oauth2/consent', {
       accept: true,
@@ -202,5 +214,7 @@ describe.skipIf(!env.TEST_DB_PORT)('an outside AI app over MCP', () => {
     expect(apps).toMatchObject([{ name: 'Test assistant' }]);
     await call(ai, 'POST', '/api/chat/apps/revoke', { id: apps[0].id });
     expect((await rpc(token, 'tools/list')).statusCode).toBe(401);
+    const log = (await call(api, 'GET', '/api/v1/platform/activity')).body;
+    expect(log).toContain('ai.app.revoke');
   });
 });

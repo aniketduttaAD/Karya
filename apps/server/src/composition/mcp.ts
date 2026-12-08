@@ -5,6 +5,7 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Action, Context } from '../kernel/actions.js';
+import { writeAudit } from '../kernel/audit.js';
 import { Problem } from '../kernel/errors.js';
 import { unitOfWork } from '../kernel/uow.js';
 import { allowed, callTool, loadPolicy, searchHelp, toolName } from '../modules/ai/public.js';
@@ -151,6 +152,17 @@ export function appRoutes(
         [context.userId, context.tenantId, body.data.id],
       );
     }
+    await unitOfWork(deps.appPool, context, (tx) =>
+      writeAudit(tx, {
+        tenantId: context.tenantId,
+        actorType: 'user',
+        actorId: context.userId,
+        action: 'ai.app.revoke',
+        recordType: 'connected_app',
+        changes: { app: { old: body.data.id, new: null } },
+        requestId: context.requestId,
+      }),
+    );
     return { ok: true };
   });
 }

@@ -5,6 +5,9 @@ import { MockLanguageModelV4 } from 'ai/test';
 import { Redis } from 'ioredis';
 import { Client, Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import Fastify from 'fastify';
+import { adminRoutes } from '../src/composition/admin.js';
+import type { Auth } from '../src/composition/auth.js';
 import { registry } from '../src/composition/registry.js';
 import type { Context } from '../src/kernel/actions.js';
 import { migrate } from '../src/kernel/migrate.js';
@@ -198,6 +201,36 @@ describe.skipIf(!env.TEST_DB_PORT)('assistant', () => {
     await expect(ask(b, model)).rejects.toMatchObject({ status: 429 });
     await owner.query('update ai_policy set killed = true where tenant_id = $1', [b.ctx.tenantId]);
     await expect(ask(b, model)).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('lets platform staff stop AI for one business', async () => {
+    const b = await business();
+    const staffId = b.ctx.userId!;
+    await owner.query("insert into platform_user (user_id, role) values ($1,'super_admin')", [staffId]);
+    const adminPool = new Pool({ ...base, user: 'erp_admin' });
+    const server = Fastify();
+    const session = { user: { id: staffId, twoFactorEnabled: true } };
+    const auth = { api: { getSession: async () => session } } as unknown as Auth;
+    adminRoutes(server, { auth, adminPool, redis, url: 'https://admin.test' });
+    const response = await server.inject({
+      method: 'POST',
+      url: `/api/v1/tenants/${b.ctx.tenantId}/ai`,
+      headers: { origin: 'https://admin.test' },
+      payload: {
+        chat: true,
+        mcp: true,
+        maxRisk: 'commit',
+        dailyTokens: 10,
+        killed: true,
+        reason: 'abuse report',
+      },
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    const listed = await server.inject({ method: 'GET', url: '/api/v1/tenants' });
+    expect(listed.body).toContain('"killed":true');
+    await expect(ask(b, modelCalling('search_help', { query: 'x' }))).rejects.toMatchObject({ status: 403 });
+    await server.close();
+    await adminPool.end();
   });
 
   it('does not let the business raise what the platform set', async () => {

@@ -145,10 +145,30 @@ function Shell({ me }: { me: Me }) {
   );
 }
 
-/** Signed in now, so hand the outside app's request back to the server. */
-function ResumeConnect() {
-  useEffect(() => location.replace(`/api/auth/oauth2/authorize${location.search}`), []);
-  return <p role="status">Connecting…</p>;
+/** Signed in now, so pick a business if needed and hand the outside app's request back to the server. */
+function ResumeConnect({ me }: { me: Me }) {
+  const resume = () => location.replace(`/api/auth/oauth2/authorize${location.search}`);
+  useEffect(() => {
+    if (me.business) resume();
+  }, []);
+  if (me.business) return <p role="status">Connecting…</p>;
+  return (
+    <section className="mx-auto max-w-sm space-y-3 p-6">
+      <h1 className="text-xl font-semibold">Which business should the app work with?</h1>
+      {!me.businesses.length && <p>Create a business first, then connect the app again.</p>}
+      {me.businesses.map((b) => (
+        <Button
+          key={b.id}
+          onClick={async () => {
+            await post('/me/tenant', { tenantId: b.id });
+            resume();
+          }}
+        >
+          {b.name}
+        </Button>
+      ))}
+    </section>
+  );
 }
 
 /** Decides what a visitor may see before any page renders. The URL stays as it was. */
@@ -168,7 +188,7 @@ function Gate() {
     <Loaded query={me}>
       {(data) =>
         location.pathname === '/connect' ? (
-          <ResumeConnect />
+          <ResumeConnect me={data} />
         ) : location.pathname === '/consent' && data.businesses.length ? (
           <Consent businesses={data.businesses} current={data.business?.id ?? ''} />
         ) : location.pathname === '/invite' ? (

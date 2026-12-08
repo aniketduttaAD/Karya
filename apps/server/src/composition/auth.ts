@@ -24,13 +24,11 @@ export interface AuthOptions {
 }
 
 /** One token is for one business: the one active when the person approved. */
-async function businessFor(pool: Pool, userId: string, active: unknown): Promise<string> {
+async function businessFor(pool: Pool, userId: string, active: unknown): Promise<string | undefined> {
   const { rows } = await pool.query<{ tenant_id: string }>('select tenant_id from app.my_tenants($1)', [
     userId,
   ]);
-  const found = rows.find((r) => r.tenant_id === active) ?? (rows.length === 1 ? rows[0] : undefined);
-  if (!found) throw new Error('Choose a business before connecting an app');
-  return found.tenant_id;
+  return (rows.find((r) => r.tenant_id === active) ?? (rows.length === 1 ? rows[0] : undefined))?.tenant_id;
 }
 
 const oauthPlugins = (o: AuthOptions) =>
@@ -42,9 +40,11 @@ const oauthPlugins = (o: AuthOptions) =>
       resource: `${o.url}/mcp`,
       scopes: ['openid', 'offline_access', 'erp:read', 'erp:write'],
       accessTokenExpiresIn: 900,
+      // with several businesses and none chosen, the person picks one before being asked to allow the app
       postLogin: {
-        page: '/consent',
-        shouldRedirect: () => false,
+        page: '/connect',
+        shouldRedirect: async ({ user, session }) =>
+          !(await businessFor(o.pool, user.id, session.activeTenantId)),
         consentReferenceId: ({ user, session }) => businessFor(o.pool, user.id, session.activeTenantId),
       },
       customAccessTokenClaims: ({ referenceId }) => ({ tenant: referenceId }),
